@@ -1,0 +1,132 @@
+.ob-ai-bg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 72% 58% at 14% 18%, rgba(20, 35, 52, 0.55) 0%, rgba(8, 13, 24, 0) 68%),
+    radial-gradient(ellipse 68% 55% at 86% 82%, rgba(20, 35, 52, 0.48) 0%, rgba(8, 13, 24, 0) 66%),
+    radial-gradient(ellipse 55% 45% at 50% 50%, #050810 0%, #080d18 65%, #050810 100%);
+}
+
+.ob-ai-bg__bloom {
+  position: absolute;
+  border-radius: 50% !important;
+  filter: blur(90px);
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.ob-ai-bg__bloom--cyan {
+  width: 48vw;
+  height: 48vw;
+  max-width: 780px;
+  max-height: 780px;
+  top: -16%;
+  left: -10%;
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.085) 0%, rgba(57, 135, 255, 0.03) 45%, transparent 72%);
+  animation: obBloomDriftA 26s ease-in-out infinite alternate;
+}
+
+.ob-ai-bg__bloom--blue {
+  width: 52vw;
+  height: 52vw;
+  max-width: 860px;
+  max-height: 860px;
+  bottom: -20%;
+  right: -12%;
+  background: radial-gradient(circle, rgba(57, 135, 255, 0.09) 0%, rgba(20, 35, 52, 0.06) 50%, transparent 74%);
+  animation: obBloomDriftB 32s ease-in-out infinite alternate;
+}
+
+.ob-ai-bg__bloom--neural {
+  width: 34vw;
+  height: 34vw;
+  max-width: 560px;
+  max-height: 560px;
+  top: 12%;
+  right: -8%;
+  background: radial-gradient(circle, rgba(0, 255, 156, 0.045) 0%, rgba(0, 229, 255, 0.015) 48%, transparent 72%);
+  animation: obBloomDriftC 38s ease-in-out infinite alternate;
+}
+
+.ob-ai-bg__svg {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0.72;
+}
+
+.ob-ai-bg__svg-ring-slow {
+  transform-origin: 960px 540px;
+  animation: obSlowRotate 140s linear infinite;
+}
+
+.ob-ai-bg__svg-ring-reverse {
+  transform-origin: 960px 540px;
+  animation: obSlowRotateReverse 190s linear infinite;
+}
+
+.ob-ai-bg__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.ob-ai-bg__vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 42% at 50% 50%, rgba(5, 8, 16, 0.42) 0%, rgba(5, 8, 16, 0) 100%),
+    radial-gradient(ellipse 95% 95% at 50% 50%, rgba(5, 8, 16, 0) 58%, rgba(5, 8, 16, 0.65) 100%);
+}
+
+@keyframes obBloomDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+  100% { transform: translate3d(4vw, 3vh, 0) scale(1.08); opacity: 1; }
+}
+
+@keyframes obBloomDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1.04); opacity: 0.9; }
+  100% { transform: translate3d(-5vw, -4vh, 0) scale(0.96); opacity: 0.75; }
+}
+
+@keyframes obBloomDriftC {
+  0% { transform: translate3d(0, 0, 0) scale(0.95); opacity: 0.6; }
+  100% { transform: translate3d(-3vw, 5vh, 0) scale(1.08); opacity: 0.95; }
+}
+
+@keyframes obSlowRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes obSlowRotateReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.ob-ai-bg--reduced .ob-ai-bg__bloom,
+.ob-ai-bg--reduced .ob-ai-bg__svg-ring-slow,
+.ob-ai-bg--reduced .ob-ai-bg__svg-ring-reverse {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-ai-bg__bloom,
+  .ob-ai-bg__svg-ring-slow,
+  .ob-ai-bg__svg-ring-reverse {
+    animation: none !important;
+  }
+}

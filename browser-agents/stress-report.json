@@ -1,0 +1,718 @@
+{
+  "timestamp": "2026-12-14T15:07:05.103Z",
+  "durationSec": 987.6,
+  "scale": {
+    "mainTeams": 36,
+    "totalTeamsIncludingResetProbe": 37,
+    "primaryTeamPages": 37,
+    "secondaryTeamPages": 30,
+    "boardPages": 2,
+    "adminPages": 2,
+    "peakConcurrentBrowserPages": 71,
+    "chromeInstances": 6
+  },
+  "wildcardStats": {
+    "total": 36,
+    "cards": {
+      "backfire": 5,
+      "steal": 6,
+      "timefreeze": 6,
+      "sabotage": 8,
+      "shield": 6,
+      "bonus": 4
+    },
+    "sabotagesTargeted": 8
+  },
+  "placementBonusesAwarded": [
+    10,
+    7,
+    5
+  ],
+  "rateLimited429Count": 15,
+  "probes": {
+    "health": {
+      "ok": true,
+      "status": "ready",
+      "db": "connected",
+      "eventStatus": "live",
+      "serverTime": 1797260819988
+    },
+    "investigationProbe": {
+      "status": 200,
+      "submissionsCount": 2
+    },
+    "perTeamPhaseStart": {
+      "ok": true
+    },
+    "resetProbe": {
+      "status": 200,
+      "postResetInvStatePresent": true,
+      "postResetTabLocked": true
+    },
+    "csrfBlocked": true,
+    "unauthAdminBlocked": true,
+    "socketAuthProbes": {
+      "rejectPlayerAdminRole": "INVALID_ROLE",
+      "rejectPlayerBadToken": "UNAUTHORIZED_TEAM",
+      "rejectAdminSocket": "UNAUTHORIZED_ADMIN"
+    }
+  },
+  "csvResult": {
+    "rows": 37,
+    "header": "Rank,Player Name,Variant,Score,Phases Completed,Master Code Placement,Final Bonus,Timestamp (Asia/Kolkata)"
+  },
+  "admin2SocketUpdates": 618,
+  "requiredRoutesCount": 38,
+  "missingRoutes": [],
+  "routes": [
+    {
+      "route": "GET /",
+      "count": 75,
+      "statuses": {
+        "200": 75
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 185.8,
+      "minMs": 0.1,
+      "maxMs": 993.3,
+      "notes": []
+    },
+    {
+      "route": "GET /api/admin/audit",
+      "count": 1273,
+      "statuses": {
+        "200": 1273
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 84.4,
+      "minMs": 0,
+      "maxMs": 2554.7,
+      "notes": []
+    },
+    {
+      "route": "GET /api/admin/export.csv",
+      "count": 2,
+      "statuses": {
+        "200": 2
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 132.9,
+      "minMs": 0,
+      "maxMs": 265.7,
+      "notes": [
+        "download verified"
+      ]
+    },
+    {
+      "route": "GET /api/admin/overview",
+      "count": 1279,
+      "statuses": {
+        "200": 1275,
+        "401": 4
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 141.7,
+      "minMs": 0,
+      "maxMs": 4129.5,
+      "notes": []
+    },
+    {
+      "route": "GET /api/admin/qr",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 7.2,
+      "minMs": 7.2,
+      "maxMs": 7.2,
+      "notes": []
+    },
+    {
+      "route": "GET /api/admin/teams/:teamId/investigation",
+      "count": 4,
+      "statuses": {
+        "200": 4
+      },
+      "vias": [
+        "ui",
+        "api-probe"
+      ],
+      "avgMs": 23.3,
+      "minMs": 9.3,
+      "maxMs": 36.7,
+      "notes": [
+        "UI-unexposed route"
+      ]
+    },
+    {
+      "route": "GET /api/board",
+      "count": 6,
+      "statuses": {
+        "200": 6
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 15.9,
+      "minMs": 2.1,
+      "maxMs": 42.6,
+      "notes": []
+    },
+    {
+      "route": "GET /api/health",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "api-probe"
+      ],
+      "avgMs": 33.7,
+      "minMs": 33.7,
+      "maxMs": 33.7,
+      "notes": [
+        "UI has no /api/health caller"
+      ]
+    },
+    {
+      "route": "GET /api/public/info",
+      "count": 113,
+      "statuses": {
+        "200": 113
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 123.3,
+      "minMs": 0.1,
+      "maxMs": 1354.8,
+      "notes": []
+    },
+    {
+      "route": "GET /api/team/snapshot",
+      "count": 144,
+      "statuses": {
+        "200": 144
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 165.7,
+      "minMs": 0.1,
+      "maxMs": 1651.1,
+      "notes": []
+    },
+    {
+      "route": "GET /board",
+      "count": 3,
+      "statuses": {
+        "200": 3
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 17.8,
+      "minMs": 8.2,
+      "maxMs": 36.1,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/board/freeze",
+      "count": 2,
+      "statuses": {
+        "200": 2
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 28.6,
+      "minMs": 0.6,
+      "maxMs": 56.6,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/content/reload",
+      "count": 2,
+      "statuses": {
+        "200": 1,
+        "403": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 3.8,
+      "minMs": 0.9,
+      "maxMs": 6.7,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/event/finish",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 5.6,
+      "minMs": 5.6,
+      "maxMs": 5.6,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/event/pause",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 0.7,
+      "minMs": 0.7,
+      "maxMs": 0.7,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/event/resume",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 8.6,
+      "minMs": 8.6,
+      "maxMs": 8.6,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/event/start",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 1365.9,
+      "minMs": 1365.9,
+      "maxMs": 1365.9,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/login",
+      "count": 3,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 37.3,
+      "minMs": 1.7,
+      "maxMs": 59.7,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/logout",
+      "count": 2,
+      "statuses": {
+        "200": 2
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 31,
+      "minMs": 4.2,
+      "maxMs": 57.8,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/phases/:phaseId/start",
+      "count": 4,
+      "statuses": {
+        "200": 4
+      },
+      "vias": [
+        "ui",
+        "api-probe"
+      ],
+      "avgMs": 75.8,
+      "minMs": 1.1,
+      "maxMs": 182.6,
+      "notes": [
+        "per-team {teamId} body (UI only sends global {})"
+      ]
+    },
+    {
+      "route": "POST /api/admin/teams/:teamId/investigation/reset",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 214.9,
+      "minMs": 214.9,
+      "maxMs": 214.9,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/teams/:teamId/reset",
+      "count": 2,
+      "statuses": {
+        "200": 2
+      },
+      "vias": [
+        "ui",
+        "api-probe"
+      ],
+      "avgMs": 55,
+      "minMs": 22.4,
+      "maxMs": 87.6,
+      "notes": [
+        "UI-unexposed route"
+      ]
+    },
+    {
+      "route": "POST /api/admin/teams/:teamId/score",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 20.9,
+      "minMs": 20.9,
+      "maxMs": 20.9,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/teams/:teamId/tab-auth-code",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 166.8,
+      "minMs": 166.8,
+      "maxMs": 166.8,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/teams/:teamId/time",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 5.2,
+      "minMs": 5.2,
+      "maxMs": 5.2,
+      "notes": []
+    },
+    {
+      "route": "POST /api/admin/teams/:teamId/variant",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 27,
+      "minMs": 27,
+      "maxMs": 27,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/join",
+      "count": 73,
+      "statuses": {
+        "200": 37,
+        "403": 20,
+        "409": 1,
+        "429": 15
+      },
+      "vias": [
+        "ui",
+        "api-probe"
+      ],
+      "avgMs": 51.4,
+      "minMs": 0,
+      "maxMs": 1140.5,
+      "notes": [
+        "joinLimiter burst probe"
+      ]
+    },
+    {
+      "route": "POST /api/team/master-code",
+      "count": 37,
+      "statuses": {
+        "200": 37
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 87.7,
+      "minMs": 0.4,
+      "maxMs": 381.2,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/phases/:phaseId/answer",
+      "count": 294,
+      "statuses": {
+        "200": 292,
+        "423": 2
+      },
+      "vias": [
+        "ui",
+        "api-probe"
+      ],
+      "avgMs": 207.3,
+      "minMs": 0,
+      "maxMs": 6859.7,
+      "notes": [
+        "423 BOARD_FROZEN verified"
+      ]
+    },
+    {
+      "route": "POST /api/team/phases/:phaseId/hint",
+      "count": 4,
+      "statuses": {
+        "200": 4
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 32.8,
+      "minMs": 0.4,
+      "maxMs": 98.2,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/phases/:phaseId/investigation/analyze",
+      "count": 111,
+      "statuses": {
+        "200": 111
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 289.3,
+      "minMs": 0.6,
+      "maxMs": 2642.1,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/phases/:phaseId/investigation/open",
+      "count": 268,
+      "statuses": {
+        "200": 268
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 161.3,
+      "minMs": 0.1,
+      "maxMs": 2247.2,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/phases/:phaseId/investigation/submit",
+      "count": 37,
+      "statuses": {
+        "200": 37
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 122.6,
+      "minMs": 0.5,
+      "maxMs": 468.8,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/tab-unlock",
+      "count": 1,
+      "statuses": {
+        "200": 1
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 235.2,
+      "minMs": 235.2,
+      "maxMs": 235.2,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/tab-violation",
+      "count": 2,
+      "statuses": {
+        "200": 2
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 218.2,
+      "minMs": 2.1,
+      "maxMs": 434.4,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/wildcard/answer",
+      "count": 36,
+      "statuses": {
+        "200": 36
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 493.6,
+      "minMs": 0.4,
+      "maxMs": 3936.4,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/wildcard/open",
+      "count": 36,
+      "statuses": {
+        "200": 36
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 235.1,
+      "minMs": 0.4,
+      "maxMs": 3726.6,
+      "notes": []
+    },
+    {
+      "route": "POST /api/team/wildcard/target",
+      "count": 8,
+      "statuses": {
+        "200": 8
+      },
+      "vias": [
+        "ui"
+      ],
+      "avgMs": 1131.1,
+      "minMs": 0.2,
+      "maxMs": 3399.6,
+      "notes": []
+    }
+  ],
+  "unexpectedConsoleErrors": [],
+  "expectedConsoleErrorsCount": 9,
+  "pageErrors": [],
+  "requestFailed": [],
+  "unexpectedHttpErrors": [
+    {
+      "route": "POST /api/team/phases/:phaseId/answer",
+      "status": 423,
+      "via": "api-probe",
+      "note": "423 BOARD_FROZEN verified",
+      "at": "2026-12-14T14:51:40.908Z"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "LOW",
+      "id": "UI-ADMIN-BOARD-LINK",
+      "title": "Admin header \"Open Projector Board\" links to /board on the Admin origin instead of Player/Board server",
+      "details": "AdminPage.tsx renders <a href=\"/board\" target=\"_blank\"> on http://127.0.0.1:50453, whose SPA fallback serves admin.html instead of BoardPage.",
+      "evidence": "GET http://127.0.0.1:50453/board returned HTTP 200 serving admin SPA shell."
+    },
+    {
+      "severity": "MEDIUM",
+      "id": "UI-ADMIN-NO-PAGINATION",
+      "title": "Admin Players table fetches limit=20 with no Next/Prev pagination controls",
+      "details": "When 37 teams are registered (PLAYERS (37)), only the top 20 ranked teams render in the table and Progress cards. Operators must use Search to find teams ranked #21+.",
+      "evidence": "Rendered 20 rows with total=37 and 0 Next/Prev buttons in AdminPage.tsx."
+    },
+    {
+      "severity": "HIGH",
+      "id": "OPS-JOIN-RATE-LIMIT-NAT",
+      "title": "joinLimiter caps /api/team/join at 30 req / 60s per IP without trust proxy",
+      "details": "Confirmed via burst probe (15 requests rejected with HTTP 429 RATE_LIMITED after exceeding 30 requests in 60s from 127.0.0.1). In a real campus/venue event where 40+ players share one Wi-Fi NAT public IP or reverse proxy, simultaneous joins at event kickoff will fail with 429.",
+      "evidence": "Observed 15 HTTP 429 responses during single-IP burst."
+    },
+    {
+      "severity": "MEDIUM",
+      "id": "BUG-RESET-TEAM-INCOMPLETE",
+      "title": "POST /api/admin/teams/:teamId/reset does not clear investigation_state, investigation_submissions, or tab_locked/tab_violations",
+      "details": "Tested reset on ResetProbe-41 (a1cfb859-6ce5-4f4f-a479-0ed35f524479) after investigation activity and tab-lock violation. Score/phases reset to 0, but investigation_state remained non-null (true) and tabLocked remained true.",
+      "evidence": "Pre-reset inv state=true; Post-reset inv state=true, submissions=0, tabLocked=true."
+    },
+    {
+      "severity": "INFO",
+      "id": "UI-ADMIN-UNEXPOSED-ROUTES",
+      "title": "4 backend routes have no Admin/Client UI controls",
+      "details": "AdminPage.tsx does not expose controls for POST /api/admin/teams/:teamId/reset, GET /api/admin/teams/:teamId/investigation, per-team POST /api/admin/phases/:phaseId/start ({ teamId }), or GET /api/health. All 4 were verified via authenticated probes and returned HTTP 200.",
+      "evidence": "Verified by adminAgent.runApiProbesAndSecurityChecks()."
+    },
+    {
+      "severity": "LOW",
+      "id": "UI-ADMIN-LOGOUT-POLL-401",
+      "title": "Admin Logout button triggers post-logout GET /api/admin/overview -> HTTP 401",
+      "details": "AdminPage.tsx calls postAdmin(\"/api/admin/logout\"), which invokes loadData() after the server clears the admin_token cookie, causing an avoidable 401 console error on logout.",
+      "evidence": "Observed GET /api/admin/overview returning HTTP 401 right after POST /api/admin/logout on Admin-1."
+    }
+  ],
+  "memorySamples": [
+    {
+      "label": "startup",
+      "rssMb": 110.8,
+      "freeRamMb": 7716.6,
+      "at": "2026-12-14T14:50:37.514Z"
+    },
+    {
+      "label": "wave1-and-secondary-tabs",
+      "rssMb": 193.7,
+      "freeRamMb": 885.2,
+      "at": "2026-12-14T14:51:30.872Z"
+    },
+    {
+      "label": "peak-75-pages",
+      "rssMb": 212.1,
+      "freeRamMb": 416.1,
+      "at": "2026-12-14T14:54:33.536Z"
+    },
+    {
+      "label": "final",
+      "rssMb": 230.4,
+      "freeRamMb": 945.5,
+      "at": "2026-12-14T15:07:05.102Z"
+    }
+  ],
+  "socketMetrics": {
+    "teamUpdatesObserved": 4114,
+    "boardUpdatesObserved": 1236,
+    "adminUpdatesObserved": 1234,
+    "syncSamples": 195,
+    "avgSyncMs": 255.3,
+    "maxSyncMs": 2591.3
+  }
+}

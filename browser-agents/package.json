@@ -1,0 +1,13 @@
+{
+  "name": "operation-blackout-browser-agents",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Automated headless Chrome UI stress-test agents and event-readiness diagnostics for Operation Blackout",
+  "scripts": {
+    "test": "node runStressTest.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

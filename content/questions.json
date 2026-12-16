@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "storyIntro": "Technopolis is under cyber-attack. The control room is locked. Break through four technical security layers, then audit the AI incident report on ORION to assemble the master code and restore the grid.",
+  "phases": [
+    {
+      "id": 1,
+      "title": "Computer Networks",
+      "subtitle": "Hunt the Attacker",
+      "context": "The attacker connected through a web service. Identify its port and the size of his network.",
+      "timeLimitSec": 480,
+      "clue": {
+        "label": "The web service port",
+        "value": "443",
+        "values": {
+          "A": "443",
+          "B": "80"
+        }
+      },
+      "questions": [
+        {
+          "id": "p1q1",
+          "type": "number",
+          "variants": {
+            "A": { "prompt": "Which port does HTTPS use by default?", "answer": "443" },
+            "B": { "prompt": "Which port does HTTP use by default?", "answer": "80" }
+          },
+          "hints": ["Think of the standard web port."]
+        },
+        {
+          "id": "p1q2",
+          "type": "number",
+          "variants": {
+            "A": { "prompt": "How many usable hosts are in a /24 network?", "answer": "254" },
+            "B": { "prompt": "How many usable hosts are in a /25 network?", "answer": "126" }
+          },
+          "hints": ["Usable hosts = 2^(host bits) - 2."]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Git and Linux",
+      "subtitle": "Repository Forensics",
+      "context": "A developer's repository was hacked. Investigate the commit history and the server logs.",
+      "timeLimitSec": 600,
+      "clue": {
+        "label": "The leaked key",
+        "value": "0000",
+        "values": {
+          "A": "0000",
+          "B": "1111"
+        }
+      },
+      "questions": [
+        {
+          "id": "p2q1",
+          "type": "text",
+          "variants": {
+            "A": {
+              "prompt": "Which key was leaked in this history?\n```\na1b2c3 Add login page\nd4e5f6 temp fix - admin key 0000\n9f8e7d Update readme\n```",
+              "answer": "0000"
+            },
+            "B": {
+              "prompt": "Which key was leaked in this history?\n```\n1a2b3c Init project\n4d5e6f remove debug, key 1111\n7a8b9c Add tests\n```",
+              "answer": "1111"
+            }
+          },
+          "hints": ["Look for the suspicious 'temp' or 'key' commit message."]
+        },
+        {
+          "id": "p2q2",
+          "type": "number",
+          "variants": {
+            "A": { "prompt": "`log.txt` contains 3 lines with the word ERROR. How many lines does `grep ERROR log.txt` print?", "answer": "3" },
+            "B": { "prompt": "`log.txt` contains 5 lines with the word ERROR. How many lines does `grep ERROR log.txt` print?", "answer": "5" }
+          },
+          "hints": ["`grep` prints every line containing the word."]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Programming",
+      "subtitle": "Code Recovery",
+      "context": "The grid software was tampered with. Repair it to restore the system.",
+      "timeLimitSec": 600,
+      "clue": {
+        "label": "Correct program output",
+        "value": "10",
+        "values": {
+          "A": "10",
+          "B": "15"
+        }
+      },
+      "questions": [
+        {
+          "id": "p3q1",
+          "type": "number",
+          "variants": {
+            "A": {
+              "prompt": "This should print the sum of 1 to 4 but prints 6. After fixing it, what does it print?\n```python\ntotal = 0\nfor i in range(1, 4):\n    total += i\nprint(total)\n```",
+              "answer": "10"
+            },
+            "B": {
+              "prompt": "This should print the sum of 1 to 5 but prints 10. After fixing it, what does it print?\n```python\ntotal = 0\nfor i in range(1, 5):\n    total += i\nprint(total)\n```",
+              "answer": "15"
+            }
+          },
+          "hints": ["`range` stops before its second value."]
+        },
+        {
+          "id": "p3q2",
+          "type": "number",
+          "variants": {
+            "A": { "prompt": "Sum of the numbers from 1 to 10 that are divisible by 3 or 5?", "answer": "33" },
+            "B": { "prompt": "Sum of the numbers from 1 to 12 that are divisible by 2 or 3?", "answer": "42" }
+          },
+          "hints": ["List the matching numbers first, then add them."]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "SQL and Binary",
+      "subtitle": "The Final Breach",
+      "context": "Inspect the database query and the door keypad before entering the AI forensics room.",
+      "timeLimitSec": 600,
+      "clue": {
+        "label": "Keypad code in decimal",
+        "value": "13",
+        "values": {
+          "A": "13",
+          "B": "11"
+        }
+      },
+      "questions": [
+        {
+          "id": "p4q1",
+          "type": "text",
+          "variants": {
+            "A": {
+              "prompt": "Table `users`: (Asha, guest), (Ravi, admin), (Kiran, guest), (Meena, staff). What does `SELECT name FROM users WHERE role = 'admin';` return?",
+              "answer": "Ravi"
+            },
+            "B": {
+              "prompt": "Table `users`: (Dev, staff), (Isha, admin), (Om, guest). What does `SELECT name FROM users WHERE role = 'staff';` return?",
+              "answer": "Dev"
+            }
+          },
+          "hints": ["The query filters rows by the role column."]
+        },
+        {
+          "id": "p4q2",
+          "type": "number",
+          "variants": {
+            "A": { "prompt": "The keypad shows binary `1101`. What is the decimal code?", "answer": "13" },
+            "B": { "prompt": "The keypad shows binary `1011`. What is the decimal code?", "answer": "11" }
+          },
+          "hints": ["From the right, place values are 1, 2, 4, 8."]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Think Before You Trust",
+      "subtitle": "AI Forensics",
+      "context": "Case File 07 — The Silent Shutdown. Audit the ORION AI incident report against primary evidence.",
+      "timeLimitSec": 600,
+      "mode": "investigation",
+      "investigationId": "think_before_you_trust",
+      "clue": {
+        "label": "Verified DB pool size",
+        "value": "20",
+        "values": {
+          "A": "20",
+          "B": "20"
+        }
+      },
+      "questions": []
+    }
+  ],
+  "wildcard": {
+    "unlocksAfterPhase": 2,
+    "timeLimitSec": 300,
+    "variants": {
+      "A": { "prompt": "Decode this binary to text: `01001000 01001001`", "answer": "HI" },
+      "B": { "prompt": "Decode this binary to text: `01001111 01001011`", "answer": "OK" }
+    }
+  },
+  "masterCode": {
+    "format": "{p1}-{p2}-{p3}-{p4}-{p5}",
+    "note": "Built automatically from each phase's clue value in phase order."
+  }
+}

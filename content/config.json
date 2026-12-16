@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "eventName": "Operation Blackout",
+  "scoring": {
+    "correct": 5,
+    "hintPenalty": 2,
+    "wrong": -1,
+    "wildcardWrong": -5,
+    "maxLossFromSabotageAndSteal": 10
+  },
+  "phaseBufferSec": 300,
+  "wrongAnswerCooldownSec": 5,
+  "finalBonuses": [10, 7, 5],
+  "cards": [
+    { "id": "bonus", "label": "Bonus", "effect": "gain", "value": 10, "weight": 2 },
+    { "id": "sabotage", "label": "Sabotage", "effect": "target_lose", "value": 5, "weight": 2 },
+    { "id": "steal", "label": "Steal", "effect": "steal_from_above", "value": 5, "weight": 2 },
+    { "id": "shield", "label": "Shield", "effect": "block_next_penalty", "value": 1, "weight": 2 },
+    { "id": "timefreeze", "label": "Time Freeze", "effect": "add_time_sec", "value": 180, "weight": 2 },
+    { "id": "backfire", "label": "Backfire", "effect": "lose", "value": 3, "weight": 1 }
+  ]
+}
