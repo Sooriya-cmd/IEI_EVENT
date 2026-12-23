@@ -240,13 +240,22 @@ export const TeamMissionHub: React.FC<TeamMissionHubProps> = ({
         soundManager.play('wrong');
         setShakeQuestionId(question.id);
         setTimeout(() => setShakeQuestionId(null), 350);
-        setFeedback((prev) => ({
-          ...prev,
-          [question.id]: {
-            ok: false,
-            msg: `Incorrect (${data.delta} pts). Cooldown: ${data.cooldownRemainingSec}s.`
-          }
-        }));
+        if (data.cooldownRemainingSec > 0) {
+          // Live server-synced cooldown banner (q.cooldownUntil > nowMs) will render and auto-clear at 0
+          setFeedback((prev) => {
+            const next = { ...prev };
+            delete next[question.id];
+            return next;
+          });
+        } else {
+          setFeedback((prev) => ({
+            ...prev,
+            [question.id]: {
+              ok: false,
+              msg: 'Incorrect answer. Try again.'
+            }
+          }));
+        }
       }
     } catch {
       setFeedback((prev) => ({ ...prev, [question.id]: { ok: false, msg: 'Connection error. Retry.' } }));
@@ -1028,7 +1037,7 @@ export const TeamMissionHub: React.FC<TeamMissionHubProps> = ({
                                   role="status"
                                   className="text-xs sm:text-sm px-3 py-2 border border-signal-danger/60 bg-signal-danger/15 text-[#fecdd3]"
                                 >
-                                  Incorrect Answer ({snapshot.scoring.wrong} pts) — Cooldown: {cooldownSec}s
+                                  Incorrect Answer — Cooldown: {cooldownSec}s
                                 </HolographicPopup>
                               ) : fb?.msg ? (
                                 <HolographicPopup

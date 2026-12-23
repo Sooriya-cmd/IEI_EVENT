@@ -258,9 +258,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ eventName, reduceMotion, onJ
           >
             {mode === 'signup' ? 'Already registered? Login →' : 'New team? Sign Up →'}
           </button>
-          <a href="/board" className="text-signal-secondary hover:text-signal-primary transition-colors">
-            Live leaderboard →
-          </a>
+          <span>Authorized players only</span>
         </div>
       </div>
     </main>

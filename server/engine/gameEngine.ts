@@ -52,6 +52,7 @@ export interface TeamPhaseRow {
   ends_at: number | null;
   remaining_ms: number | null;
   completed_at: number | null;
+  completion_duration_ms: number | null;
   clue_awarded: number;
 }
 
@@ -565,7 +566,7 @@ export class GameEngine {
         }
 
         if (!check.correct) {
-          const delta = config.scoring.wrong;
+          const delta = Math.max(0, config.scoring.wrong);
           this.db
             .prepare('UPDATE question_attempts SET wrong_count = wrong_count + 1, last_wrong_at = ? WHERE team_id = ? AND question_id = ?')
             .run(ts, teamId, questionId);
@@ -600,9 +601,17 @@ export class GameEngine {
 
         if (solvedCount >= phase.questions.length && !tp.clue_awarded) {
           phaseCompleted = true;
+          const elapsedDurationMs = tp.started_at != null ? Math.max(0, ts - tp.started_at) : 0;
           this.db
-            .prepare(`UPDATE team_phases SET status = 'completed', completed_at = ?, clue_awarded = 1 WHERE team_id = ? AND phase_id = ?`)
-            .run(ts, teamId, phaseId);
+            .prepare(
+              `UPDATE team_phases
+               SET status = 'completed',
+                   completed_at = COALESCE(completed_at, ?),
+                   completion_duration_ms = COALESCE(completion_duration_ms, ?),
+                   clue_awarded = 1
+               WHERE team_id = ? AND phase_id = ?`
+            )
+            .run(ts, elapsedDurationMs, teamId, phaseId);
           this.db
             .prepare('UPDATE teams SET phases_completed = phases_completed + 1 WHERE id = ?')
             .run(teamId);
@@ -1026,10 +1035,130 @@ export class GameEngine {
     );
   }
 
+  getRankedTeamsWithTiming(): Array<
+    TeamRow & {
+      totalCompletionDurationMs: number | null;
+      latestCompletedAt: number | null;
+      eligibleForFinalRanking: boolean;
+      phaseTimings: Array<{
+        phaseId: number;
+        title: string;
+        status: string;
+        startedAt: number | null;
+        completedAt: number | null;
+        durationMs: number | null;
+      }>;
+    }
+  > {
+    const { questions } = this.content.get();
+    const totalPhases = questions.phases.length;
+    const phaseTitleById = new Map(questions.phases.map((p) => [p.id, p.title]));
+    const teams = this.db.prepare('SELECT * FROM teams WHERE is_reset = 0').all() as TeamRow[];
+    const allPhases = this.db
+      .prepare('SELECT team_id, phase_id, status, started_at, completed_at, completion_duration_ms FROM team_phases ORDER BY phase_id ASC')
+      .all() as Array<{
+      team_id: string;
+      phase_id: number;
+      status: string;
+      started_at: number | null;
+      completed_at: number | null;
+      completion_duration_ms: number | null;
+    }>;
+
+    const byTeam = new Map<string, typeof allPhases>();
+    for (const row of allPhases) {
+      const arr = byTeam.get(row.team_id);
+      if (arr) arr.push(row);
+      else byTeam.set(row.team_id, [row]);
+    }
+
+    const enriched = teams.map((team) => {
+      const rows = byTeam.get(team.id) ?? [];
+      let totalDuration = 0;
+      let hasAnyCompleted = false;
+      let latestCompletedAt: number | null = null;
+
+      const phaseTimings = rows.map((r) => {
+        const computedDuration =
+          r.status === 'completed'
+            ? r.completion_duration_ms ??
+              (r.completed_at != null && r.started_at != null ? Math.max(0, r.completed_at - r.started_at) : null)
+            : null;
+        if (r.status === 'completed') {
+          hasAnyCompleted = true;
+          if (computedDuration != null) totalDuration += computedDuration;
+          if (r.completed_at != null && (latestCompletedAt === null || r.completed_at > latestCompletedAt)) {
+            latestCompletedAt = r.completed_at;
+          }
+        }
+        return {
+          phaseId: r.phase_id,
+          title: phaseTitleById.get(r.phase_id) ?? `Phase ${r.phase_id}`,
+          status: r.status,
+          startedAt: r.started_at,
+          completedAt: r.completed_at,
+          durationMs: computedDuration
+        };
+      });
+
+      return {
+        ...team,
+        totalCompletionDurationMs: hasAnyCompleted ? totalDuration : null,
+        latestCompletedAt,
+        eligibleForFinalRanking: team.phases_completed >= totalPhases,
+        phaseTimings
+      };
+    });
+
+    enriched.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const aDur = a.totalCompletionDurationMs ?? Number.POSITIVE_INFINITY;
+      const bDur = b.totalCompletionDurationMs ?? Number.POSITIVE_INFINITY;
+      if (aDur !== bDur) return aDur - bDur;
+      const aComp = a.latestCompletedAt ?? Number.POSITIVE_INFINITY;
+      const bComp = b.latestCompletedAt ?? Number.POSITIVE_INFINITY;
+      if (aComp !== bComp) return aComp - bComp;
+      if (b.phases_completed !== a.phases_completed) return b.phases_completed - a.phases_completed;
+      if (a.score_reached_at !== b.score_reached_at) return a.score_reached_at - b.score_reached_at;
+      return a.id.localeCompare(b.id);
+    });
+
+    return enriched;
+  }
+
   getRankedTeams(): TeamRow[] {
-    return this.db
-      .prepare('SELECT * FROM teams WHERE is_reset = 0 ORDER BY score DESC, phases_completed DESC, score_reached_at ASC, id ASC')
-      .all() as TeamRow[];
+    return this.getRankedTeamsWithTiming();
+  }
+
+  getWinnerSummary(): {
+    status: 'Completed' | 'In Progress';
+    eligibleCount: number;
+    totalTeams: number;
+    winner: {
+      teamId: string;
+      teamName: string;
+      score: number;
+      totalCompletionDurationMs: number | null;
+      latestCompletedAt: number | null;
+    } | null;
+  } {
+    const ranked = this.getRankedTeamsWithTiming();
+    const eligible = ranked.filter((t) => t.eligibleForFinalRanking);
+    const top = eligible[0] ?? null;
+    return {
+      status: top ? 'Completed' : 'In Progress',
+      eligibleCount: eligible.length,
+      totalTeams: ranked.length,
+      winner: top
+        ? {
+            teamId: top.id,
+            teamName: top.name,
+            score: top.score,
+            totalCompletionDurationMs: top.totalCompletionDurationMs,
+            latestCompletedAt: top.latestCompletedAt
+          }
+        : null
+    };
   }
 
   // --- Admin Controls ---
@@ -1268,6 +1397,22 @@ export class GameEngine {
 
         this.addActivity(team.id, team.name, 'admin', `Admin reset player ${team.name}`);
         this.bumpRevision(ts);
+      })()
+    );
+  }
+
+  removeTeam(teamId: string, adminId: string): { teamName: string } {
+    return withRetry(() =>
+      this.db.transaction(() => {
+        const team = this.db.prepare('SELECT * FROM teams WHERE id = ?').get(teamId) as TeamRow | undefined;
+        if (!team) throw new GameError('Player not found.', 404, 'TEAM_NOT_FOUND');
+
+        const ts = this.now();
+        this.db.prepare('UPDATE wildcard_state SET target_team_id = NULL WHERE target_team_id = ?').run(teamId);
+        this.db.prepare('DELETE FROM teams WHERE id = ?').run(teamId);
+        this.addActivity(null, team.name, 'admin', `Admin (${adminId}) removed player ${team.name}`);
+        this.bumpRevision(ts);
+        return { teamName: team.name };
       })()
     );
   }
@@ -1739,9 +1884,17 @@ export class GameEngine {
           .run(nextStatus, nextAttempts, bestScore, totalScore, passed ? 1 : 0, passed ? 1 : 0, ts, teamId);
 
         if (passed && !tp.clue_awarded) {
+          const elapsedDurationMs = tp.started_at != null ? Math.max(0, ts - tp.started_at) : 0;
           this.db
-            .prepare(`UPDATE team_phases SET status = 'completed', completed_at = ?, clue_awarded = 1 WHERE team_id = ? AND phase_id = ?`)
-            .run(ts, teamId, phaseId);
+            .prepare(
+              `UPDATE team_phases
+               SET status = 'completed',
+                   completed_at = COALESCE(completed_at, ?),
+                   completion_duration_ms = COALESCE(completion_duration_ms, ?),
+                   clue_awarded = 1
+               WHERE team_id = ? AND phase_id = ?`
+            )
+            .run(ts, elapsedDurationMs, teamId, phaseId);
           this.db.prepare('UPDATE teams SET phases_completed = phases_completed + 1, current_phase_id = NULL WHERE id = ?').run(teamId);
 
           clueAwarded = {

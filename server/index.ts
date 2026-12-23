@@ -68,7 +68,8 @@ const adminApp = createAdminApp(
     boardPageDurationSec,
     nodeEnv,
     adminStaticDir
-  }
+  },
+  playerApp.disconnectTeam
 );
 
 // Hot-reload content in development mode

@@ -95,6 +95,13 @@ export const App: React.FC = () => {
       setServerOffsetMs(snap.serverTime - Date.now());
       setSnapshot((prev) => (!prev || snap.revision >= prev.revision ? snap : prev));
     });
+    socket.on('team:removed', () => {
+      localStorage.removeItem(TOKEN_KEY);
+      if (!cancelled) {
+        setToken('');
+        setSnapshot(null);
+      }
+    });
 
     return () => {
       cancelled = true;

@@ -4,7 +4,7 @@
   "scoring": {
     "correct": 5,
     "hintPenalty": 2,
-    "wrong": -1,
+    "wrong": 0,
     "wildcardWrong": -5,
     "maxLossFromSabotageAndSteal": 10
   },

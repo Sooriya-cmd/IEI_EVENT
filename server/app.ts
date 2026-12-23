@@ -42,6 +42,7 @@ export interface CreatedApp {
   startTicker: () => void;
   stopTicker: () => void;
   registerAdminListener: (fn: (revision: number, serverTime: number) => void) => void;
+  disconnectTeam: (teamId: string) => void;
 }
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -584,7 +585,22 @@ export function createServerApp(
     }
   };
 
-  return { app, server, io, engine, broadcastAll, startTicker, stopTicker, registerAdminListener: (fn: (rev: number, st: number) => void) => adminBroadcastListeners.add(fn) };
+  const disconnectTeam = (teamId: string) => {
+    io.to(`team:${teamId}`).emit('team:removed', { teamId });
+    io.in(`team:${teamId}`).disconnectSockets(true);
+  };
+
+  return {
+    app,
+    server,
+    io,
+    engine,
+    broadcastAll,
+    startTicker,
+    stopTicker,
+    registerAdminListener: (fn: (rev: number, st: number) => void) => adminBroadcastListeners.add(fn),
+    disconnectTeam
+  };
 }
 
 export interface CreatedAdminApp {
@@ -599,7 +615,8 @@ export function createAdminApp(
   engine: GameEngine,
   broadcastAll: (affectedTeamIds?: string[]) => void,
   registerAdminListener: (fn: (revision: number, serverTime: number) => void) => void,
-  cfg: ServerConfig & { adminStaticDir?: string }
+  cfg: ServerConfig & { adminStaticDir?: string },
+  disconnectTeam?: (teamId: string) => void
 ): CreatedAdminApp {
   const app = express();
   const server = http.createServer(app);
@@ -679,7 +696,7 @@ export function createAdminApp(
     const page = Math.max(1, Number(req.query.page ?? 1) || 1);
     const limit = Math.min(100, Math.max(5, Number(req.query.limit ?? 25) || 25));
 
-    const allRanked = engine.getRankedTeams();
+    const allRanked = engine.getRankedTeamsWithTiming();
     const filtered = search ? allRanked.filter((t) => t.name_lower.includes(search)) : allRanked;
     const total = filtered.length;
     const paged = filtered.slice((page - 1) * limit, page * limit);
@@ -756,11 +773,16 @@ export function createAdminApp(
         sabotageStealLoss: t.sabotage_steal_loss,
         wrongCount: stats.wrongCount,
         hintsUsed: stats.hintsUsed,
+        totalCompletionDurationMs: t.totalCompletionDurationMs,
+        latestCompletedAt: t.latestCompletedAt,
+        eligibleForFinalRanking: t.eligibleForFinalRanking,
+        phaseTimings: t.phaseTimings,
         createdAt: t.created_at
       };
     });
 
     res.json({
+      winner: engine.getWinnerSummary(),
       event: {
         name: config.eventName,
         status: event.status,
@@ -941,6 +963,18 @@ export function createAdminApp(
       engine.resetTeam(teamId, req.adminId!);
       broadcastAll([teamId]);
       res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/admin/teams/:teamId', requireAdmin(db), (req: AuthenticatedRequest, res, next) => {
+    try {
+      const teamId = String(req.params.teamId);
+      const removed = engine.removeTeam(teamId, req.adminId!);
+      disconnectTeam?.(teamId);
+      broadcastAll();
+      res.json({ ok: true, teamId, teamName: removed.teamName });
     } catch (err) {
       next(err);
     }

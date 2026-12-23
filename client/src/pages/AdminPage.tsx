@@ -12,10 +12,37 @@ import {
   Lock,
   LogOut,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Trophy,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 
+function formatDurationMmSs(ms: number | null): string {
+  if (ms === null || ms < 0) return '—';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) {
+    return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+  }
+  return `${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+}
+
 interface AdminOverview {
+  winner?: {
+    status: 'Completed' | 'In Progress';
+    eligibleCount: number;
+    totalTeams: number;
+    winner: {
+      teamId: string;
+      teamName: string;
+      score: number;
+      totalCompletionDurationMs: number | null;
+      latestCompletedAt: number | null;
+    } | null;
+  };
   event: {
     name: string;
     status: 'not_started' | 'live' | 'paused' | 'finished';
@@ -46,6 +73,17 @@ interface AdminOverview {
     sabotageStealLoss: number;
     wrongCount: number;
     hintsUsed: number;
+    totalCompletionDurationMs: number | null;
+    latestCompletedAt: number | null;
+    eligibleForFinalRanking: boolean;
+    phaseTimings: Array<{
+      phaseId: number;
+      title: string;
+      status: string;
+      startedAt: number | null;
+      completedAt: number | null;
+      durationMs: number | null;
+    }>;
   }>;
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }
@@ -73,6 +111,9 @@ export const AdminPage: React.FC = () => {
   const [timeMins, setTimeMins] = useState('2');
   const [timeSecs, setTimeSecs] = useState('0');
   const [teamCredentialModal, setTeamCredentialModal] = useState<{ teamName: string; password: string; title: string } | null>(null);
+  const [removeModal, setRemoveModal] = useState<{ teamId: string; teamName: string } | null>(null);
+  const [removingBusy, setRemovingBusy] = useState(false);
+  const [expandedTimingTeamId, setExpandedTimingTeamId] = useState<string | null>(null);
   const [generatedAuth, setGeneratedAuth] = useState<{ playerName: string; code: string; expiresAt: number; violationNumber: number } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string; detail: string; onConfirm: () => Promise<void> } | null>(null);
 
@@ -370,6 +411,33 @@ export const AdminPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Winner Eligibility Status */}
+      {overview?.winner && (
+        <section className="tactical-panel p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+            <Trophy className={`w-4 h-4 ${overview.winner.winner ? 'text-signal-primary' : 'text-signal-warn'}`} />
+            {overview.winner.winner ? (
+              <span className="text-ink-primary">
+                <strong className="text-signal-primary uppercase">Final Winner:</strong>{' '}
+                <span className="font-display font-bold">{overview.winner.winner.teamName}</span> —{' '}
+                {overview.winner.winner.score} pts · Total Time:{' '}
+                <span className="font-mono text-signal-secondary">
+                  {formatDurationMmSs(overview.winner.winner.totalCompletionDurationMs)}
+                </span>
+              </span>
+            ) : (
+              <span className="text-ink-secondary">
+                <strong className="text-signal-warn uppercase">Winner Status: In Progress</strong> — Provisional rankings
+                shown below. No player has completed all {overview.phases.length} phases yet.
+              </span>
+            )}
+          </div>
+          <span className="text-xs text-ink-muted">
+            Eligible for Final Ranking: {overview.winner.eligibleCount}/{overview.winner.totalTeams}
+          </span>
+        </section>
+      )}
+
       {/* Players Table */}
       <section className="tactical-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -401,15 +469,20 @@ export const AdminPage: React.FC = () => {
                 <th className="py-2 pr-3">Player</th>
                 <th className="py-2 pr-3">Var</th>
                 <th className="py-2 pr-3">Score</th>
-                <th className="py-2 pr-3">Layers / Timer</th>
-                <th className="py-2 pr-3">Wrong / Hints</th>
+                <th className="py-2 pr-3">Phase Completion Time</th>
                 <th className="py-2 pr-3">Tab Status</th>
                 <th className="py-2 text-right">Player Controls</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-signal-secondary/10">
-              {overview?.teams.map((t) => (
-                <tr key={t.id} className="hover:bg-elevated/40">
+              {overview?.teams.map((t) => {
+                const completedPhases = t.phaseTimings.filter((pt) => pt.status === 'completed');
+                const latestCompleted = completedPhases[completedPhases.length - 1] ?? null;
+                const hasActive = t.phaseTimings.some((pt) => pt.status === 'active');
+                const isExpanded = expandedTimingTeamId === t.id;
+
+                return (
+                <tr key={t.id} className="hover:bg-elevated/40 align-top">
                   <td className="py-2.5 pr-3 font-display text-signal-secondary">#{t.rank}</td>
                   <td className="py-2.5 pr-3 font-semibold text-ink-primary">{t.name}</td>
                   <td className="py-2.5 pr-3">
@@ -434,12 +507,59 @@ export const AdminPage: React.FC = () => {
                     </button>
                   </td>
                   <td className="py-2.5 pr-3 font-display font-bold text-signal-primary">{t.score}</td>
-                  <td className="py-2.5 pr-3 text-ink-primary">
-                    {t.phasesCompleted}/{overview.phases.length} (L{t.currentPhaseId ?? '—'}{' '}
-                    {t.remainingSec !== null ? `· ${Math.floor(t.remainingSec / 60)}m${t.remainingSec % 60}s` : ''})
-                  </td>
-                  <td className="py-2.5 pr-3 text-ink-secondary">
-                    {t.wrongCount}W / {t.hintsUsed}H
+                  <td className="py-2.5 pr-3">
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedTimingTeamId(isExpanded ? null : t.id)}
+                        className="inline-flex items-center gap-1.5 text-left text-ink-primary hover:text-signal-secondary transition-colors"
+                        title="Toggle per-phase completion timings"
+                      >
+                        <span className="font-mono font-semibold">
+                          {t.eligibleForFinalRanking
+                            ? formatDurationMmSs(t.totalCompletionDurationMs)
+                            : latestCompleted
+                            ? `P${latestCompleted.phaseId}: ${formatDurationMmSs(latestCompleted.durationMs)}`
+                            : hasActive
+                            ? 'In Progress'
+                            : 'Not Started'}
+                        </span>
+                        <span className="text-[11px] px-1.5 py-0.5 border border-ink-muted/30 text-ink-secondary">
+                          {t.eligibleForFinalRanking ? 'Completed' : hasActive || completedPhases.length > 0 ? 'In Progress' : 'Not Started'}
+                        </span>
+                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-ink-muted" /> : <ChevronDown className="w-3.5 h-3.5 text-ink-muted" />}
+                      </button>
+                      {isExpanded && (
+                        <div className="p-2 bg-void/90 border border-signal-secondary/25 space-y-1 text-[11px] font-mono">
+                          {t.phaseTimings.map((pt) => (
+                            <div key={pt.phaseId} className="flex items-center justify-between gap-4">
+                              <span className="text-ink-secondary">Phase {pt.phaseId} ({pt.title}):</span>
+                              <span
+                                className={
+                                  pt.status === 'completed'
+                                    ? 'text-signal-primary'
+                                    : pt.status === 'active'
+                                    ? 'text-signal-warn'
+                                    : 'text-ink-muted'
+                                }
+                              >
+                                {pt.status === 'completed'
+                                  ? formatDurationMmSs(pt.durationMs)
+                                  : pt.status === 'active'
+                                  ? 'In Progress'
+                                  : 'Not Started'}
+                              </span>
+                            </div>
+                          ))}
+                          {t.totalCompletionDurationMs !== null && (
+                            <div className="pt-1 border-t border-ink-muted/20 flex items-center justify-between gap-4 text-signal-secondary">
+                              <span>Total Elapsed:</span>
+                              <span>{formatDurationMmSs(t.totalCompletionDurationMs)}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </td>
                   <td className="py-2.5 pr-3">
                     {t.tabLocked ? (
@@ -525,9 +645,17 @@ export const AdminPage: React.FC = () => {
                         Reopen
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setRemoveModal({ teamId: t.id, teamName: t.name })}
+                      className="px-2 py-1 border border-signal-danger/60 text-signal-danger hover:bg-signal-danger/15"
+                    >
+                      Remove Player
+                    </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -687,6 +815,59 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Remove Player Confirmation Modal */}
+      {removeModal && (
+        <div className="fixed inset-0 z-50 bg-void/85 flex items-center justify-center p-4">
+          <div className="tactical-panel tactical-panel-active p-6 max-w-md w-full space-y-4 border-signal-danger">
+            <h3 className="font-display text-base uppercase text-signal-danger">Remove Player</h3>
+            <p className="text-xs sm:text-sm text-ink-secondary">
+              Remove <span className="text-ink-primary font-bold">{removeModal.teamName}</span>{' '}
+              <span className="text-ink-muted font-mono">({removeModal.teamId})</span>? Their active session will be
+              invalidated immediately and they will be removed from the leaderboard.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={removingBusy}
+                onClick={() => setRemoveModal(null)}
+                className="px-3 py-2 text-xs text-ink-secondary hover:text-ink-primary disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingBusy}
+                onClick={async () => {
+                  if (removingBusy) return;
+                  setRemovingBusy(true);
+                  try {
+                    const res = await fetch(`/api/admin/teams/${removeModal.teamId}`, {
+                      method: 'DELETE',
+                      headers: ADMIN_HEADERS
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      setStatusBanner({ ok: false, msg: data.error || 'Failed to remove player.' });
+                      return;
+                    }
+                    setStatusBanner({ ok: true, msg: `Removed player ${removeModal.teamName}.` });
+                    setRemoveModal(null);
+                    await loadData();
+                  } catch {
+                    setStatusBanner({ ok: false, msg: 'Network error removing player.' });
+                  } finally {
+                    setRemovingBusy(false);
+                  }
+                }}
+                className="px-4 py-2 bg-signal-danger text-void font-display font-bold text-xs uppercase disabled:opacity-40"
+              >
+                {removingBusy ? 'Removing...' : 'Confirm Remove'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

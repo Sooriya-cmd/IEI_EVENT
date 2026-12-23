@@ -263,6 +263,63 @@ describe('API, Separation & Socket Security Integration Tests', () => {
     expect(dupPassword.status).toBe(409);
   });
 
+  it('ranks admin player list by score DESC, completion duration ASC, completion timestamp ASC, enforces winner eligibility, and removes selected player', async () => {
+    const agent = request.agent(adminCreated.app);
+    const login = await agent.post('/api/admin/login').send({ password: 'secret-admin-password' });
+    expect(login.status).toBe(200);
+
+    const regSlowHigh = created.engine.registerTeamWithPassword('RankSlow');
+    const regFastTie = created.engine.registerTeamWithPassword('RankFastTie');
+    const regLaterTie = created.engine.registerTeamWithPassword('RankLaterTie');
+
+    const fastLogin = await request(created.app)
+      .post('/api/team/login')
+      .send({ teamName: 'RankFastTie', password: regFastTie.password });
+    expect(fastLogin.status).toBe(200);
+
+    // Give RankSlow 80 pts but incomplete phases (must NOT be declared final winner!)
+    db.prepare('UPDATE teams SET score = 80, phases_completed = 2 WHERE id = ?').run(regSlowHigh.teamId);
+
+    // RankFastTie & RankLaterTie tied at 50 pts & 4m duration, RankFastTie completed earlier
+    db.prepare('UPDATE teams SET score = 50, phases_completed = 5 WHERE id IN (?, ?)').run(
+      regFastTie.teamId,
+      regLaterTie.teamId
+    );
+    db.prepare(
+      `UPDATE team_phases SET status = 'completed', started_at = 1000, completed_at = 241000, completion_duration_ms = 240000, clue_awarded = 1 WHERE team_id = ? AND phase_id = 1`
+    ).run(regFastTie.teamId);
+    db.prepare(
+      `UPDATE team_phases SET status = 'completed', started_at = 2000, completed_at = 242000, completion_duration_ms = 240000, clue_awarded = 1 WHERE team_id = ? AND phase_id = 1`
+    ).run(regLaterTie.teamId);
+
+    const overviewBefore = await agent.get('/api/admin/overview?limit=100');
+    expect(overviewBefore.status).toBe(200);
+    const teamsBefore = overviewBefore.body.teams as Array<{ name: string; rank: number }>;
+    const namesBefore = teamsBefore.map((t) => t.name);
+    expect(namesBefore.indexOf('RankSlow')).toBeLessThan(namesBefore.indexOf('RankFastTie'));
+    expect(namesBefore.indexOf('RankFastTie')).toBeLessThan(namesBefore.indexOf('RankLaterTie'));
+    expect(teamsBefore[0].rank).toBe(1);
+    // Winner must be RankFastTie (50 pts, completed all phases), NOT RankSlow (80 pts, incomplete)
+    expect(overviewBefore.body.winner.winner.teamName).toBe('RankFastTie');
+
+    // Remove RankFastTie and verify session is invalidated while others remain
+    const delRes = await agent
+      .delete(`/api/admin/teams/${regFastTie.teamId}`)
+      .set('X-Requested-With', 'OperationBlackout');
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.ok).toBe(true);
+
+    const staleSnap = await request(created.app)
+      .get('/api/team/snapshot')
+      .set('Authorization', `Bearer ${fastLogin.body.teamToken}`);
+    expect(staleSnap.status).toBe(401);
+
+    const overviewAfter = await agent.get('/api/admin/overview?limit=100');
+    const namesAfter = (overviewAfter.body.teams as Array<{ name: string }>).map((t) => t.name);
+    expect(namesAfter).toContain('RankSlow');
+    expect(namesAfter).not.toContain('RankFastTie');
+  });
+
   it('executes Java code in isolated compiler sandbox with stdin, compile errors, runtime errors, and timeouts', async () => {
     const reg = created.engine.registerTeamWithPassword('CompilerTester');
     const login = await request(created.app)

@@ -83,8 +83,8 @@ describe('GameEngine scoring, timers, tab-protection, investigation, and bonuses
 
     const wrong = engine.submitAnswer(p1.teamId, 1, 'p1q1', '999');
     expect(wrong.correct).toBe(false);
-    expect(wrong.delta).toBe(-1);
-    expect(wrong.score).toBe(-1);
+    expect(wrong.delta).toBe(0);
+    expect(wrong.score).toBe(0);
 
     // Cooldown active immediately after wrong answer
     expect(() => engine.submitAnswer(p1.teamId, 1, 'p1q1', '443')).toThrowError(GameError);
@@ -92,7 +92,7 @@ describe('GameEngine scoring, timers, tab-protection, investigation, and bonuses
     currentTime += 6000;
     const hint = engine.requestHint(p1.teamId, 1, 'p1q1');
     expect(hint.delta).toBe(-2);
-    expect(hint.score).toBe(-3);
+    expect(hint.score).toBe(-2);
 
     const ok1 = engine.submitAnswer(p1.teamId, 1, 'p1q1', '443');
     expect(ok1.correct).toBe(true);

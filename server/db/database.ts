@@ -294,6 +294,16 @@ function runMigrations(db: AppDatabase): void {
     });
     migrate4();
   }
+
+  if (!applied.has(5)) {
+    const migrate5 = db.transaction(() => {
+      db.exec(`
+        ALTER TABLE team_phases ADD COLUMN completion_duration_ms INTEGER;
+      `);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (5, ?)').run(new Date().toISOString());
+    });
+    migrate5();
+  }
 }
 
 export function withRetry<T>(fn: () => T, maxRetries = 3): T {
