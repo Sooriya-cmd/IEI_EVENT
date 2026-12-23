@@ -21,6 +21,7 @@ function adminDevEntryPlugin(): Plugin {
 
 export default defineConfig({
   root: __dirname,
+  cacheDir: path.resolve(__dirname, '../node_modules/.vite-admin'),
   plugins: [react(), adminDevEntryPlugin()],
   build: {
     outDir: path.resolve(__dirname, '../dist-admin'),

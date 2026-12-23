@@ -40,35 +40,14 @@ interface AdminOverview {
     wildcardStatus: string;
     tabLocked: boolean;
     tabViolations: number;
+    eventCompleted: boolean;
     pendingViolation: { id: number; violationNumber: number; eventType: string; detectedAt: number } | null;
-    investigation?: {
-      status: string;
-      bestScore: number;
-      attemptsUsed: number;
-      queriesUsed: number;
-      completed: boolean;
-      clueAwarded: boolean;
-      evidenceOpenedCount: number;
-    } | null;
     shields: number;
     sabotageStealLoss: number;
     wrongCount: number;
     hintsUsed: number;
   }>;
   pagination: { page: number; limit: number; total: number; totalPages: number };
-}
-
-interface AuditEntry {
-  id: number;
-  teamId: string;
-  teamName: string | null;
-  delta: number;
-  scoreBefore: number;
-  scoreAfter: number;
-  reasonType: string;
-  reasonDetail: string;
-  actor: string;
-  createdAt: number;
 }
 
 const ADMIN_HEADERS = {
@@ -82,7 +61,6 @@ export const AdminPage: React.FC = () => {
   const [loginErr, setLoginErr] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
-  const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [statusBanner, setStatusBanner] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -90,12 +68,11 @@ export const AdminPage: React.FC = () => {
   const [qrData, setQrData] = useState<{ url: string; dataUrl: string } | null>(null);
   const [scoreModal, setScoreModal] = useState<{ teamId: string; teamName: string } | null>(null);
   const [scoreDelta, setScoreDelta] = useState('5');
-  const [scoreReason, setScoreReason] = useState('');
   const [timeModal, setTimeModal] = useState<{ teamId: string; teamName: string; remainingSec: number | null } | null>(null);
   const [timeMode, setTimeMode] = useState<'add' | 'reduce' | 'set'>('add');
   const [timeMins, setTimeMins] = useState('2');
   const [timeSecs, setTimeSecs] = useState('0');
-  const [timeReason, setTimeReason] = useState('');
+  const [teamCredentialModal, setTeamCredentialModal] = useState<{ teamName: string; password: string; title: string } | null>(null);
   const [generatedAuth, setGeneratedAuth] = useState<{ playerName: string; code: string; expiresAt: number; violationNumber: number } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string; detail: string; onConfirm: () => Promise<void> } | null>(null);
 
@@ -108,17 +85,27 @@ export const AdminPage: React.FC = () => {
     if (res.ok) {
       setAuthed(true);
       setOverview(await res.json());
-      const aRes = await fetch('/api/admin/audit?limit=40');
-      if (aRes.ok) {
-        const aData = await aRes.json();
-        setAudit(aData.entries || []);
-      }
     }
   }, [search, page]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (authed) {
+      loadData();
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/admin/session')
+      .then((r) => (r.ok ? r.json() : { authenticated: false }))
+      .then((data) => {
+        if (!cancelled && data.authenticated) {
+          setAuthed(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authed, loadData]);
 
   useEffect(() => {
     if (!authed) return;
@@ -387,20 +374,22 @@ export const AdminPage: React.FC = () => {
       <section className="tactical-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xs uppercase tracking-widest text-signal-secondary">
-            Players ({overview?.pagination.total ?? 0})
+            Teams ({overview?.pagination.total ?? 0})
           </h2>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search"
-              className="w-full pl-8 pr-3 py-2 bg-void border border-ink-muted/30 text-xs text-ink-primary"
-            />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search"
+                className="w-full pl-8 pr-3 py-2 bg-void border border-ink-muted/30 text-xs text-ink-primary"
+              />
+            </div>
           </div>
         </div>
 
@@ -499,12 +488,43 @@ export const AdminPage: React.FC = () => {
                         setTimeMode('add');
                         setTimeMins('2');
                         setTimeSecs('0');
-                        setTimeReason('');
                       }}
                       className="px-2 py-1 border border-signal-secondary/50 text-signal-secondary hover:bg-signal-secondary/10"
                     >
                       ADJUST TIME
                     </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch(`/api/admin/teams/${t.id}/password`, {
+                          method: 'POST',
+                          headers: ADMIN_HEADERS,
+                          body: JSON.stringify({})
+                        });
+                        const data = await res.json();
+                        if (res.ok) {
+                          setTeamCredentialModal({
+                            title: 'Team Password Reset',
+                            teamName: data.teamName,
+                            password: data.password
+                          });
+                        } else {
+                          setStatusBanner({ ok: false, msg: data.error || 'Failed to reset password.' });
+                        }
+                      }}
+                      className="px-2 py-1 border border-ink-muted/40 text-ink-secondary hover:text-ink-primary"
+                    >
+                      Reset PW
+                    </button>
+                    {t.eventCompleted && (
+                      <button
+                        type="button"
+                        onClick={() => postAdmin(`/api/admin/teams/${t.id}/reopen`, {}, `Reopened login for ${t.name}.`)}
+                        className="px-2 py-1 border border-signal-warn/60 text-signal-warn hover:bg-signal-warn/10"
+                      >
+                        Reopen
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -539,99 +559,6 @@ export const AdminPage: React.FC = () => {
         )}
       </section>
 
-      {/* PROGRESS Section (renamed from Score & Admin Audit Log) */}
-      <section className="tactical-panel p-4 space-y-3" aria-label="Player Progress">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xs uppercase tracking-widest text-signal-primary">
-            PROGRESS ({overview?.event.timezone})
-          </h2>
-          <span className="text-xs text-ink-muted">Individual Analyst Telemetry</span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {overview?.teams.map((t) => {
-            const pct = overview.phases.length > 0 ? Math.round((t.phasesCompleted / overview.phases.length) * 100) : 0;
-            return (
-              <div key={t.id} className="p-3 bg-void/80 border border-signal-secondary/20 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-display font-bold text-ink-primary">
-                    #{t.rank} {t.name}
-                  </span>
-                  <span className="font-display text-signal-primary font-bold">{t.score} pts</span>
-                </div>
-                <div className="h-1.5 bg-surface border border-signal-secondary/25">
-                  <div className="h-full bg-signal-primary" style={{ width: `${pct}%` }} />
-                </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-ink-secondary">
-                  <div>Active phase: Layer {t.currentPhaseId ?? 'Done'}</div>
-                  <div>
-                    Remaining: {t.remainingSec !== null ? `${Math.floor(t.remainingSec / 60)}m ${t.remainingSec % 60}s` : '—'}
-                  </div>
-                  <div>
-                    Questions: {t.questionsCompleted} done / {t.questionsRemaining} left
-                  </div>
-                  <div>
-                    Clues: {t.cluesCollected}/{overview.phases.length} · Hints: {t.hintsUsed}
-                  </div>
-                  <div>Wildcard: {t.wildcardStatus}</div>
-                  <div className={t.tabLocked ? 'text-signal-danger font-medium' : 'text-ink-secondary'}>
-                    Tab: {t.tabLocked ? `Locked (#${t.tabViolations})` : `Clear (${t.tabViolations})`}
-                  </div>
-                  {t.investigation && (
-                    <div className="col-span-2 pt-1 border-t border-signal-secondary/15 flex items-center justify-between text-signal-secondary">
-                      <span>
-                        Phase 5 Inv: {t.investigation.status.toUpperCase()} ({t.investigation.bestScore}/100,{' '}
-                        {t.investigation.attemptsUsed} sub, {t.investigation.evidenceOpenedCount}/8 ev)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfirmAction({
-                            title: `Reset Phase 5 Investigation for ${t.name}?`,
-                            detail: 'Resets investigation attempts and queries so the player can re-run Phase 5.',
-                            onConfirm: async () => {
-                              await postAdmin(`/api/admin/teams/${t.id}/investigation/reset`, {}, `Reset investigation for ${t.name}.`);
-                            }
-                          })
-                        }
-                        className="text-[11px] underline text-signal-warn"
-                      >
-                        Reset Inv
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Preserved Audit Log */}
-      <section className="tactical-panel p-4 space-y-3" aria-label="Audit Log">
-        <h2 className="font-display text-xs uppercase tracking-widest text-signal-secondary">
-          Audit Log ({overview?.event.timezone})
-        </h2>
-        <div className="max-h-56 overflow-y-auto space-y-1.5 text-xs">
-          {audit.map((entry) => (
-            <div key={entry.id} className="p-2 bg-void/70 border border-signal-secondary/15 flex flex-wrap justify-between gap-2">
-              <div>
-                <span className="text-ink-muted mr-2">{new Date(entry.createdAt).toLocaleTimeString()}</span>
-                <span className="text-signal-secondary font-semibold mr-2">{entry.teamName ?? 'GLOBAL'}</span>
-                <span className="text-ink-primary">{entry.reasonDetail}</span>
-              </div>
-              <div className="font-mono">
-                <span className={entry.delta >= 0 ? 'text-signal-primary' : 'text-signal-danger'}>
-                  {entry.delta >= 0 ? `+${entry.delta}` : entry.delta}
-                </span>{' '}
-                <span className="text-ink-muted">
-                  ({entry.scoreBefore} → {entry.scoreAfter}) [{entry.actor}]
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* QR Modal */}
       {qrData && (
         <div className="fixed inset-0 z-50 bg-void/85 flex items-center justify-center p-4">
@@ -650,7 +577,7 @@ export const AdminPage: React.FC = () => {
         </div>
       )}
 
-      {/* Score Adjustment Modal */}
+      {/* Score Adjustment Modal (No mandatory reason) */}
       {scoreModal && (
         <div className="fixed inset-0 z-50 bg-void/85 flex items-center justify-center p-4">
           <form
@@ -658,12 +585,11 @@ export const AdminPage: React.FC = () => {
               e.preventDefault();
               const ok = await postAdmin(
                 `/api/admin/teams/${scoreModal.teamId}/score`,
-                { delta: Number(scoreDelta), reason: scoreReason },
+                { delta: Number(scoreDelta) },
                 `Adjusted score for ${scoreModal.teamName}.`
               );
               if (ok) {
                 setScoreModal(null);
-                setScoreReason('');
               }
             }}
             className="tactical-panel tactical-panel-active p-6 max-w-md w-full space-y-4"
@@ -679,18 +605,6 @@ export const AdminPage: React.FC = () => {
                 className="w-full px-3 py-2 bg-void border border-signal-secondary/30 text-sm text-ink-primary"
               />
             </div>
-            <div>
-              <label className="block text-xs text-ink-secondary mb-1">Required Reason</label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={scoreReason}
-                onChange={(e) => setScoreReason(e.target.value)}
-                placeholder="e.g. Tie-breaker bonus / rule penalty"
-                className="w-full px-3 py-2 bg-void border border-signal-secondary/30 text-sm text-ink-primary"
-              />
-            </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setScoreModal(null)} className="px-3 py-2 text-xs text-ink-secondary">
                 Cancel
@@ -703,7 +617,7 @@ export const AdminPage: React.FC = () => {
         </div>
       )}
 
-      {/* Adjust Time Modal */}
+      {/* Adjust Time Modal (No mandatory reason) */}
       {timeModal && (
         <div className="fixed inset-0 z-50 bg-void/85 flex items-center justify-center p-4">
           <form
@@ -712,7 +626,7 @@ export const AdminPage: React.FC = () => {
               const totalSec = Math.max(0, (Number(timeMins) || 0) * 60 + (Number(timeSecs) || 0));
               const ok = await postAdmin(
                 `/api/admin/teams/${timeModal.teamId}/time`,
-                { mode: timeMode, durationSec: totalSec, reason: timeReason },
+                { mode: timeMode, durationSec: totalSec },
                 `Adjusted timer for ${timeModal.teamName}.`
               );
               if (ok) {
@@ -764,18 +678,6 @@ export const AdminPage: React.FC = () => {
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-xs text-ink-secondary mb-1">Required Reason</label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={timeReason}
-                onChange={(e) => setTimeReason(e.target.value)}
-                placeholder="e.g. Technical delay / authorized break"
-                className="w-full px-3 py-2 bg-void border border-signal-secondary/30 text-sm text-ink-primary"
-              />
-            </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setTimeModal(null)} className="px-3 py-2 text-xs text-ink-secondary">
                 Cancel
@@ -785,6 +687,31 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* One-Time Initial/Reset Team Password Modal */}
+      {teamCredentialModal && (
+        <div className="fixed inset-0 z-50 bg-void/85 flex items-center justify-center p-4">
+          <div className="tactical-panel tactical-panel-active p-6 max-w-sm w-full space-y-4 text-center">
+            <h3 className="font-display text-base uppercase text-signal-primary">{teamCredentialModal.title}</h3>
+            <p className="text-xs text-ink-secondary">
+              Team: <span className="text-ink-primary font-bold">{teamCredentialModal.teamName}</span>
+            </p>
+            <div className="p-4 bg-void border border-signal-primary font-display text-xl font-bold tracking-[0.2em] text-signal-primary">
+              {teamCredentialModal.password}
+            </div>
+            <p className="text-xs text-ink-muted">
+              Share this unique password with the team. It is stored hashed and cannot be viewed again later.
+            </p>
+            <button
+              type="button"
+              onClick={() => setTeamCredentialModal(null)}
+              className="px-4 py-2 bg-signal-primary text-void font-display font-bold text-xs uppercase"
+            >
+              Done
+            </button>
+          </div>
         </div>
       )}
 

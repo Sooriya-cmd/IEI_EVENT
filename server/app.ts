@@ -6,6 +6,8 @@ import express from 'express';
 import QRCode from 'qrcode';
 import { Server as SocketIOServer } from 'socket.io';
 import { z } from 'zod';
+import { executeCode } from './compiler/runner.js';
+import { executeSql } from './compiler/sqlRunner.js';
 import type { AppDatabase } from './db/database.js';
 import { ContentStore } from './content/loader.js';
 import { buildBoardSnapshot, buildTeamSnapshot } from './dto/snapshots.js';
@@ -79,6 +81,12 @@ export function createServerApp(
     max: 30,
     keyFn: (req) => (req as AuthenticatedRequest).team?.id || req.ip || 'unknown',
     message: 'Too many submissions. Please wait a moment.'
+  });
+  const compilerLimiter = createRateLimiter({
+    windowMs: 30_000,
+    max: 12,
+    keyFn: (req) => (req as AuthenticatedRequest).team?.id || req.ip || 'unknown',
+    message: 'Compiler rate limit reached. Please wait a few seconds.'
   });
   const adminLoginLimiter = createRateLimiter({ windowMs: 60_000, max: 10, message: 'Too many login attempts.' });
 
@@ -192,35 +200,70 @@ export function createServerApp(
   });
 
   // --- Team Endpoints ---
-  const JoinSchema = z.object({
+  const LoginSchema = z.object({
     teamName: z.string().trim().min(2).max(32),
-    eventCode: z.string().trim().min(1).max(64)
+    password: z.string().trim().min(1).max(64)
   });
 
-  app.post('/api/team/join', joinLimiter, (req, res, next) => {
+  const handleTeamLogin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     try {
-      const parsed = JoinSchema.safeParse(req.body);
+      const parsed = LoginSchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ error: 'Invalid player name or event code.', code: 'VALIDATION_ERROR' });
+        res.status(400).json({ error: 'Team name and unique team password are required.', code: 'VALIDATION_ERROR' });
         return;
       }
-      if (!verifyPasswordTimingSafe(parsed.data.eventCode.toUpperCase(), cfg.eventCode.toUpperCase())) {
-        res.status(403).json({ error: 'Invalid event code.', code: 'INVALID_EVENT_CODE' });
-        return;
-      }
-      const joined = engine.joinOrReconnectTeam(parsed.data.teamName);
-      res.cookie('team_token', joined.teamToken, {
+      const loggedIn = engine.loginTeamWithPassword(parsed.data.teamName, parsed.data.password);
+      res.cookie('team_token', loggedIn.teamToken, {
         httpOnly: true,
         sameSite: 'lax',
         maxAge: 24 * 60 * 60 * 1000
       });
       broadcastAll();
       res.json({
-        teamId: joined.teamId,
-        teamToken: joined.teamToken,
-        deviceCode: joined.deviceCode,
-        created: joined.created,
-        snapshot: buildTeamSnapshot(db, content, joined.teamId)
+        teamId: loggedIn.teamId,
+        teamToken: loggedIn.teamToken,
+        snapshot: buildTeamSnapshot(db, content, loggedIn.teamId)
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  app.post('/api/team/login', joinLimiter, handleTeamLogin);
+  app.post('/api/team/join', joinLimiter, handleTeamLogin);
+
+  const SignupSchema = z
+    .object({
+      teamName: z.string().trim().min(2, 'Team name must be at least 2 characters.').max(32),
+      password: z.string().trim().min(4, 'Password must be at least 4 characters.').max(64),
+      confirmPassword: z.string().trim().min(4).max(64)
+    })
+    .refine((d) => d.password === d.confirmPassword, {
+      message: 'Passwords do not match.'
+    });
+
+  app.post('/api/team/signup', joinLimiter, (req, res, next) => {
+    try {
+      const parsed = SignupSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Valid team name and matching password (min 4 chars) are required.',
+          code: 'VALIDATION_ERROR'
+        });
+        return;
+      }
+      engine.registerTeamWithPassword(parsed.data.teamName, parsed.data.password);
+      const loggedIn = engine.loginTeamWithPassword(parsed.data.teamName, parsed.data.password);
+      res.cookie('team_token', loggedIn.teamToken, {
+        httpOnly: true,
+        sameSite: 'lax',
+        maxAge: 24 * 60 * 60 * 1000
+      });
+      broadcastAll();
+      res.json({
+        teamId: loggedIn.teamId,
+        teamToken: loggedIn.teamToken,
+        snapshot: buildTeamSnapshot(db, content, loggedIn.teamId)
       });
     } catch (err) {
       next(err);
@@ -458,6 +501,48 @@ export function createServerApp(
     }
   });
 
+  // --- Phase 4 Code Compiler Endpoint ---
+  const CompilerRunSchema = z.object({
+    language: z.enum(['cpp', 'java']),
+    code: z.string().max(32_768).refine((s) => s.trim().length > 0, 'Source code cannot be empty'),
+    stdin: z.string().max(8_192).optional().default('')
+  });
+
+  app.post('/api/team/compiler/run', requireTeam(engine), compilerLimiter, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      engine.assertPlayerCanCompile(req.team!.id);
+      const parsed = CompilerRunSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid compiler request.', code: 'VALIDATION_ERROR' });
+        return;
+      }
+      const result = await executeCode(parsed.data.language, parsed.data.code, parsed.data.stdin);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- Phase 3 SQL Compiler Endpoint ---
+  const SqlRunSchema = z.object({
+    sql: z.string().max(32_768).refine((s) => s.trim().length > 0, 'SQL query cannot be empty')
+  });
+
+  app.post('/api/team/compiler/sql', requireTeam(engine), compilerLimiter, (req: AuthenticatedRequest, res, next) => {
+    try {
+      engine.assertPlayerCanCompile(req.team!.id);
+      const parsed = SqlRunSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'SQL query cannot be empty.', code: 'VALIDATION_ERROR' });
+        return;
+      }
+      const result = executeSql(parsed.data.sql);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Static frontend serving (production player app only)
   if (cfg.staticDir && fs.existsSync(cfg.staticDir)) {
     app.use(express.static(cfg.staticDir));
@@ -578,6 +663,12 @@ export function createAdminApp(
     res.json({ ok: true });
   });
 
+  app.get('/api/admin/session', (req, res) => {
+    const rawToken = typeof req.cookies?.admin_token === 'string' ? req.cookies.admin_token : '';
+    const adminId = getAdminFromToken(db, rawToken);
+    res.json({ authenticated: Boolean(adminId), adminId: adminId ?? null });
+  });
+
   app.get('/api/admin/overview', requireAdmin(db), (req, res) => {
     engine.processExpiredTimers();
     const { questions, config, loadedAt } = content.get();
@@ -648,6 +739,7 @@ export function createAdminApp(
         wildcardStatus: wc?.status ?? 'locked',
         tabLocked: Boolean(t.tab_locked),
         tabViolations: t.tab_violations,
+        eventCompleted: Boolean(t.event_completed),
         pendingViolation: pendingViolation ?? null,
         investigation: inv
           ? {
@@ -733,7 +825,7 @@ export function createAdminApp(
 
   const ScoreAdjustSchema = z.object({
     delta: z.number().int().min(-1000).max(1000),
-    reason: z.string().trim().min(2).max(200)
+    reason: z.string().trim().max(200).optional().default('')
   });
 
   app.post('/api/admin/teams/:teamId/score', requireAdmin(db), (req: AuthenticatedRequest, res, next) => {
@@ -741,7 +833,7 @@ export function createAdminApp(
       const teamId = String(req.params.teamId);
       const parsed = ScoreAdjustSchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ error: 'Valid integer delta and reason are required.', code: 'VALIDATION_ERROR' });
+        res.status(400).json({ error: 'Valid integer delta is required.', code: 'VALIDATION_ERROR' });
         return;
       }
       const newScore = engine.adjustTeamScore(teamId, parsed.data.delta, parsed.data.reason, req.adminId!);
@@ -755,7 +847,7 @@ export function createAdminApp(
   const TimeAdjustSchema = z.object({
     mode: z.enum(['add', 'reduce', 'set']),
     durationSec: z.number().int().min(0).max(7200),
-    reason: z.string().trim().min(2).max(200)
+    reason: z.string().trim().max(200).optional().default('')
   });
 
   app.post('/api/admin/teams/:teamId/time', requireAdmin(db), (req: AuthenticatedRequest, res, next) => {
@@ -763,12 +855,54 @@ export function createAdminApp(
       const teamId = String(req.params.teamId);
       const parsed = TimeAdjustSchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ error: 'Valid mode, durationSec, and reason are required.', code: 'VALIDATION_ERROR' });
+        res.status(400).json({ error: 'Valid mode and durationSec are required.', code: 'VALIDATION_ERROR' });
         return;
       }
       const result = engine.adjustPlayerTime(teamId, parsed.data.mode, parsed.data.durationSec, parsed.data.reason, req.adminId!);
       broadcastAll([teamId]);
       res.json({ ok: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  const CreateTeamSchema = z.object({
+    teamName: z.string().trim().min(2).max(32),
+    password: z.string().trim().max(64).optional()
+  });
+
+  app.post('/api/admin/teams', requireAdmin(db), (req: AuthenticatedRequest, res, next) => {
+    try {
+      const parsed = CreateTeamSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Valid team name (2–32 chars) is required.', code: 'VALIDATION_ERROR' });
+        return;
+      }
+      const created = engine.registerTeamWithPassword(parsed.data.teamName, parsed.data.password);
+      broadcastAll();
+      res.json({ ok: true, ...created });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/admin/teams/:teamId/password', requireAdmin(db), (req: AuthenticatedRequest, res, next) => {
+    try {
+      const teamId = String(req.params.teamId);
+      const customPw = typeof req.body?.password === 'string' ? req.body.password : undefined;
+      const result = engine.resetTeamPassword(teamId, req.adminId!, customPw);
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/admin/teams/:teamId/reopen', requireAdmin(db), (req: AuthenticatedRequest, res, next) => {
+    try {
+      const teamId = String(req.params.teamId);
+      engine.reopenCompletedTeam(teamId, req.adminId!);
+      broadcastAll([teamId]);
+      res.json({ ok: true });
     } catch (err) {
       next(err);
     }

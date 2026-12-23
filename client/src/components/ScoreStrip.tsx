@@ -1,16 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Shield, Volume2, VolumeX, Sparkles, Clock, Award, Wifi, WifiOff } from 'lucide-react';
+import { Clock, LogOut } from 'lucide-react';
 import type { SafeTeamSnapshot } from '../types';
 import { soundManager } from '../utils/sound';
 
 interface ScoreStripProps {
   snapshot: SafeTeamSnapshot;
-  connected: boolean;
   serverOffsetMs: number;
-  muted: boolean;
-  onToggleMute: () => void;
   reduceMotion: boolean;
-  onToggleReduceMotion: () => void;
+  onLeaveTeam: () => void;
 }
 
 export function formatCountdown(ms: number): string {
@@ -22,18 +19,16 @@ export function formatCountdown(ms: number): string {
 
 export const ScoreStrip: React.FC<ScoreStripProps> = ({
   snapshot,
-  connected,
   serverOffsetMs,
-  muted,
-  onToggleMute,
   reduceMotion,
-  onToggleReduceMotion
+  onLeaveTeam
 }) => {
   const { team, phases, event } = snapshot;
   const activePhase = phases.find((p) => p.status === 'active');
 
   const [displayScore, setDisplayScore] = useState(team.score);
   const prevScoreRef = useRef(team.score);
+  const [scoreFlash, setScoreFlash] = useState(false);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -44,8 +39,10 @@ export const ScoreStrip: React.FC<ScoreStripProps> = ({
     const start = prevScoreRef.current;
     const end = team.score;
     if (start === end) return;
+    setScoreFlash(true);
+    const flashTimer = setTimeout(() => setScoreFlash(false), 600);
     const startTime = performance.now();
-    const dur = 320;
+    const dur = 360;
     let raf = 0;
     const tick = (now: number) => {
       const p = Math.min(1, (now - startTime) / dur);
@@ -54,7 +51,10 @@ export const ScoreStrip: React.FC<ScoreStripProps> = ({
       else prevScoreRef.current = end;
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(flashTimer);
+    };
   }, [team.score, reduceMotion]);
 
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
@@ -91,91 +91,73 @@ export const ScoreStrip: React.FC<ScoreStripProps> = ({
   const isUrgent = remainingMs !== null && remainingMs > 0 && remainingMs < 60_000;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-ink-muted/25 bg-void/95 backdrop-blur-sm">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
-            {connected ? (
-              <Wifi className="w-4 h-4 text-signal-primary shrink-0" strokeWidth={1.5} aria-label="Connected" />
-            ) : (
-              <WifiOff className="w-4 h-4 text-signal-danger shrink-0 animate-pulse" strokeWidth={1.5} aria-label="Reconnecting" />
-            )}
-            <span className="font-display text-xs sm:text-sm tracking-wide uppercase text-ink-primary truncate max-w-[140px] sm:max-w-[220px]">
+    <header className="sticky top-0 z-30 border-b border-signal-secondary/25 bg-void/95 backdrop-blur-md">
+      <div className="glow-flow-bar h-[2px] w-full opacity-75" aria-hidden="true" />
+      <div className="w-[94%] max-w-[1680px] mx-auto px-2 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        {/* Left section: Team name and branding only */}
+        <div className="flex items-center min-w-0">
+          <div className="px-3.5 py-1.5 border border-signal-secondary/45 bg-surface/95 glow-cyan min-w-0">
+            <span className="block text-[10px] font-mono uppercase tracking-[0.22em] text-signal-secondary leading-none mb-1">
+              Operation Blackout
+            </span>
+            <span className="block font-display text-sm sm:text-base font-bold tracking-wider uppercase text-ink-primary truncate max-w-[180px] sm:max-w-[320px]">
               {team.name}
             </span>
           </div>
-          {team.shields > 0 && (
-            <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-xs border border-ink-muted/30 bg-surface text-signal-secondary"
-              title="Active Shield"
-            >
-              <Shield className="w-4 h-4" strokeWidth={1.5} />
-              <span>{team.shields}</span>
-            </span>
-          )}
         </div>
 
-        <div className="flex items-center gap-4 sm:gap-6">
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm" aria-label={`Rank ${team.rank} of ${team.totalTeams}`}>
-            <Award className="w-4 h-4 text-signal-secondary" strokeWidth={1.5} />
-            <span className="text-ink-secondary">Rank</span>
-            <span className="font-display font-semibold text-ink-primary tabular-nums">
-              #{team.rank}
-              <span className="text-ink-muted text-xs">/{team.totalTeams}</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm" aria-live="polite">
-            <span className="text-ink-secondary">Pts</span>
-            <span className="font-display font-semibold text-signal-primary text-base sm:text-lg tabular-nums">
+        {/* Right section: Points, Countdown Timer, Disconnect */}
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
+          {/* Points */}
+          <div
+            className={`flex items-center gap-2 px-3.5 py-2 border transition-all duration-300 ${
+              scoreFlash
+                ? 'border-signal-primary bg-signal-primary/25 glow-green scale-[1.03]'
+                : 'border-signal-primary/45 bg-signal-primary/10 glow-green'
+            }`}
+            aria-live="polite"
+          >
+            <span className="text-ink-secondary uppercase tracking-wider text-xs font-medium">Points</span>
+            <span className="font-display font-bold text-signal-primary text-base sm:text-lg tabular-nums">
               {displayScore}
             </span>
           </div>
 
+          {/* Countdown Timer */}
           <div
-            className={`flex items-center gap-1.5 px-2 py-1 border text-xs sm:text-sm tabular-nums ${
+            className={`flex items-center gap-2 px-3.5 py-2 border text-sm sm:text-base tabular-nums transition-colors duration-300 ${
               isUrgent
-                ? 'border-signal-danger bg-signal-danger/15 text-signal-danger animate-pulse'
+                ? 'border-signal-danger bg-signal-danger/20 text-[#fecdd3] glow-danger'
                 : event.status === 'paused'
-                ? 'border-signal-warn/50 bg-signal-warn/10 text-signal-warn'
-                : 'border-ink-muted/30 bg-surface text-ink-primary'
+                ? 'border-signal-warn/60 bg-signal-warn/15 text-[#fde68a] glow-amber'
+                : 'border-signal-secondary/50 bg-elevated/95 text-ink-primary glow-cyan'
             }`}
             aria-label="Active layer timer"
           >
-            <Clock className="w-4 h-4" strokeWidth={1.5} />
-            <span className="font-display font-semibold">
+            <Clock
+              className={`w-4 h-4 shrink-0 ${
+                isUrgent ? 'text-signal-danger' : event.status === 'paused' ? 'text-signal-warn' : 'text-signal-secondary'
+              }`}
+              strokeWidth={1.75}
+            />
+            <span className="font-display font-bold tracking-wider text-ink-primary">
               {event.status === 'paused'
-                ? `Paused ${remainingMs !== null ? formatCountdown(remainingMs) : ''}`
+                ? `PAUSED ${remainingMs !== null ? formatCountdown(remainingMs) : ''}`
                 : remainingMs !== null
                 ? formatCountdown(remainingMs)
                 : '--:--'}
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className="p-2 border border-ink-muted/25 hover:border-signal-secondary/50 text-ink-secondary hover:text-ink-primary transition-colors"
-              aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-              title={muted ? 'Unmute SFX' : 'Mute SFX'}
-            >
-              {muted ? <VolumeX className="w-4 h-4 text-signal-danger" strokeWidth={1.5} /> : <Volume2 className="w-4 h-4" strokeWidth={1.5} />}
-            </button>
-            <button
-              type="button"
-              onClick={onToggleReduceMotion}
-              className={`p-2 border transition-colors ${
-                reduceMotion
-                  ? 'border-signal-primary/60 text-signal-primary bg-signal-primary/10'
-                  : 'border-ink-muted/25 text-ink-secondary hover:text-ink-primary'
-              }`}
-              aria-label={reduceMotion ? 'Enable animations' : 'Reduce motion'}
-              title={reduceMotion ? 'Reduced motion ON' : 'Reduce motion'}
-            >
-              <Sparkles className="w-4 h-4" strokeWidth={1.5} />
-            </button>
-          </div>
+          {/* Disconnect */}
+          <button
+            type="button"
+            onClick={onLeaveTeam}
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-ink-muted/35 bg-surface text-ink-secondary hover:border-signal-danger/70 hover:text-signal-danger hover:bg-signal-danger/10 text-xs sm:text-sm font-medium transition-colors"
+          >
+            <LogOut className="w-4 h-4" strokeWidth={1.75} />
+            <span>Disconnect</span>
+          </button>
         </div>
       </div>
     </header>

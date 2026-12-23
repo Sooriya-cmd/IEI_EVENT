@@ -40,12 +40,13 @@ describe('Concurrent 30-Team / 60-Client Load Simulation', () => {
     const t0 = Date.now();
     const teams: Array<{ teamId: string; token: string; deviceCode: string; name: string }> = [];
 
-    // 1. Join 30 teams
+    // 1. Register & log in 30 teams with unique passwords
     for (let i = 1; i <= 30; i++) {
       const name = `LoadTeam-${String(i).padStart(2, '0')}`;
+      const reg = created.engine.registerTeamWithPassword(name);
       const res = await request(created.app)
-        .post('/api/team/join')
-        .send({ teamName: name, eventCode: 'LOADTEST' });
+        .post('/api/team/login')
+        .send({ teamName: name, password: reg.password });
       expect(res.status).toBe(200);
       teams.push({
         teamId: res.body.teamId,

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { HolographicPopup, HolographicReveal } from './HolographicPopup';
 import {
   FileText,
   AlertOctagon,
@@ -174,8 +176,8 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
   return (
     <div className="space-y-6">
       {/* Mission Briefing */}
-      <div className="p-4 bg-void/90 border border-ink-muted/25 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="p-4 sm:p-5 bg-void/90 border border-signal-secondary/30 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
           <span className="font-medium text-signal-secondary">
             {investigation.phaseSubtitle}
           </span>
@@ -184,8 +186,8 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
             {investigation.state.bestScore}/100 (Need {investigation.completionThreshold})
           </span>
         </div>
-        <p className="text-xs sm:text-sm font-sans text-ink-primary leading-relaxed">{investigation.missionIntro}</p>
-        <div className="text-xs text-signal-warn">
+        <p className="text-sm sm:text-base font-sans text-[#f1f5f9] leading-relaxed">{investigation.missionIntro}</p>
+        <div className="text-xs sm:text-sm text-signal-warn">
           An AI-generated answer is not necessarily correct. Verify against primary evidence.
         </div>
       </div>
@@ -536,33 +538,46 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
             </div>
           </div>
 
-          {errorMsg && (
-            <div role="alert" className="p-3 border border-signal-danger bg-signal-danger/10 text-signal-danger text-xs">
-              {errorMsg}
-            </div>
-          )}
+          <AnimatePresence>
+            {errorMsg && (
+              <HolographicPopup
+                key="inv-err"
+                variant="confirm"
+                role="alert"
+                className="p-3.5 border border-signal-danger bg-signal-danger/15 text-[#fecdd3] text-xs sm:text-sm"
+              >
+                {errorMsg}
+              </HolographicPopup>
+            )}
 
-          {resultBanner && (
-            <div
-              role="status"
-              className={`p-3.5 border text-xs space-y-1.5 ${
-                resultBanner.passed
-                  ? 'border-signal-primary bg-signal-primary/10 text-signal-primary'
-                  : 'border-signal-warn bg-signal-warn/10 text-signal-warn'
-              }`}
-            >
-              <div className="font-display font-bold uppercase">
-                Score: {resultBanner.score}/100 — {resultBanner.feedback}
-              </div>
-              {resultBanner.breakdown && (
-                <div className="text-ink-secondary">
-                  Breakdown: Root Cause {resultBanner.breakdown.rootCause} | Claims {resultBanner.breakdown.claims} | Timeline{' '}
-                  {resultBanner.breakdown.timeline} | Injection {resultBanner.breakdown.promptInjection} | Action{' '}
-                  {resultBanner.breakdown.correctiveAction}
-                </div>
-              )}
-            </div>
-          )}
+            {resultBanner && (
+              <HolographicPopup
+                key="inv-res"
+                variant="results"
+                role="status"
+                className={`p-4 border text-xs sm:text-sm space-y-1.5 ${
+                  resultBanner.passed
+                    ? 'border-signal-primary bg-signal-primary/15 text-signal-primary'
+                    : 'border-signal-warn bg-signal-warn/15 text-[#fde68a]'
+                }`}
+              >
+                <HolographicReveal step={0}>
+                  <div className="font-display font-bold uppercase">
+                    Score: {resultBanner.score}/100 — {resultBanner.feedback}
+                  </div>
+                </HolographicReveal>
+                {resultBanner.breakdown && (
+                  <HolographicReveal step={1}>
+                    <div className="text-ink-secondary">
+                      Breakdown: Root Cause {resultBanner.breakdown.rootCause} | Claims {resultBanner.breakdown.claims} | Timeline{' '}
+                      {resultBanner.breakdown.timeline} | Injection {resultBanner.breakdown.promptInjection} | Action{' '}
+                      {resultBanner.breakdown.correctiveAction}
+                    </div>
+                  </HolographicReveal>
+                )}
+              </HolographicPopup>
+            )}
+          </AnimatePresence>
 
           <button
             type="submit"

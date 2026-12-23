@@ -38,6 +38,9 @@ export interface TeamRow {
   tab_locked: number;
   tab_violations: number;
   last_violation_at: number | null;
+  password_hash: string;
+  password_digest: string | null;
+  event_completed: number;
   created_at: number;
 }
 
@@ -79,6 +82,38 @@ export interface WildcardRow {
 
 export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export function hashPasswordScrypt(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 32).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPasswordScrypt(password: string, stored: string): boolean {
+  const parts = stored.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  const derived = crypto.scryptSync(password, salt, 32);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function generateUniquePassword(db: AppDatabase): { plain: string; digest: string } {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const bytes = crypto.randomBytes(8);
+    let pw = '';
+    for (let i = 0; i < 8; i++) {
+      pw += alphabet[bytes[i] % alphabet.length];
+    }
+    const digest = hashToken(pw);
+    const exists = db.prepare('SELECT id FROM teams WHERE password_digest = ?').get(digest);
+    if (!exists) return { plain: pw, digest };
+  }
+  throw new GameError('Failed to generate unique team password.', 500, 'PASSWORD_GEN_FAILED');
 }
 
 export function pickWeightedCard(cards: CardConfig[], rng: () => number = Math.random): CardConfig {
@@ -173,10 +208,13 @@ export class GameEngine {
       .run(teamId, teamName, eventType, message, this.now());
   }
 
-  joinOrReconnectTeam(rawName: string): { teamId: string; teamToken: string; deviceCode: string; created: boolean } {
+  registerTeamWithPassword(
+    rawName: string,
+    customPassword?: string
+  ): { teamId: string; teamName: string; password: string; variant: VariantKey } {
     const name = rawName.trim();
     if (name.length < 2 || name.length > 32) {
-      throw new GameError('Player name must be between 2 and 32 characters.', 400, 'INVALID_NAME');
+      throw new GameError('Team name must be between 2 and 32 characters.', 400, 'INVALID_NAME');
     }
     const nameLower = name.toLowerCase();
     const { questions } = this.content.get();
@@ -186,17 +224,31 @@ export class GameEngine {
         const ts = this.now();
         const existing = this.db.prepare('SELECT id FROM teams WHERE name_lower = ?').get(nameLower) as { id: string } | undefined;
         if (existing) {
-          throw new GameError(
-            'Player name is already taken. Each participant must use a unique callsign.',
-            409,
-            'PLAYER_EXISTS'
-          );
+          throw new GameError('Team name already exists.', 409, 'PLAYER_EXISTS');
         }
 
+        let plainPassword: string;
+        let digest: string;
+        if (customPassword && customPassword.trim()) {
+          plainPassword = customPassword.trim();
+          if (plainPassword.length < 4 || plainPassword.length > 64) {
+            throw new GameError('Team password must be between 4 and 64 characters.', 400, 'INVALID_PASSWORD');
+          }
+          digest = hashToken(plainPassword);
+          const dupPw = this.db.prepare('SELECT id FROM teams WHERE password_digest = ?').get(digest);
+          if (dupPw) {
+            throw new GameError('That password is already assigned to another team.', 409, 'DUPLICATE_PASSWORD');
+          }
+        } else {
+          const gen = generateUniquePassword(this.db);
+          plainPassword = gen.plain;
+          digest = gen.digest;
+        }
+
+        const passwordHash = hashPasswordScrypt(plainPassword);
         const teamId = crypto.randomUUID();
         const rawToken = crypto.randomBytes(24).toString('hex');
         const tokenHash = hashToken(rawToken);
-        const deviceCode = '';
         const variant: VariantKey = this.rngFn() < 0.5 ? 'A' : 'B';
 
         const event = this.getEventState();
@@ -205,12 +257,10 @@ export class GameEngine {
 
         this.db
           .prepare(
-            `INSERT INTO teams (id, name, name_lower, variant, token_hash, device_code, score, score_reached_at, phases_completed, current_phase_id, shields, sabotage_steal_loss, is_reset, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0, ?, 0, 0, 0, ?)`
+            `INSERT INTO teams (id, name, name_lower, variant, token_hash, device_code, password_hash, password_digest, event_completed, score, score_reached_at, phases_completed, current_phase_id, shields, sabotage_steal_loss, is_reset, created_at)
+             VALUES (?, ?, ?, ?, ?, '', ?, ?, 0, 0, ?, 0, ?, 0, 0, 0, ?)`
           )
-          .run(teamId, name, nameLower, variant, tokenHash, deviceCode, ts, autoStartFirst ? firstPhase.id : null, ts);
-
-        this.db.prepare('INSERT INTO team_sessions (token_hash, team_id, created_at) VALUES (?, ?, ?)').run(tokenHash, teamId, ts);
+          .run(teamId, name, nameLower, variant, tokenHash, passwordHash, digest, ts, autoStartFirst ? firstPhase.id : null, ts);
 
         for (let i = 0; i < questions.phases.length; i++) {
           const p = questions.phases[i];
@@ -237,12 +287,100 @@ export class GameEngine {
           )
           .run(teamId, wildcardStatus);
 
-        this.addActivity(teamId, name, 'join', `${name} joined Operation Blackout`);
+        this.addActivity(teamId, name, 'join', `${name} registered for Operation Blackout`);
         this.bumpRevision(ts);
 
-        return { teamId, teamToken: rawToken, deviceCode, created: true };
+        return { teamId, teamName: name, password: plainPassword, variant };
       })()
     );
+  }
+
+  loginTeamWithPassword(rawName: string, rawPassword: string): { teamId: string; teamToken: string } {
+    const name = rawName.trim();
+    const password = rawPassword.trim();
+    if (!name || !password) {
+      throw new GameError('Team name and unique team password are required.', 400, 'VALIDATION_ERROR');
+    }
+    const nameLower = name.toLowerCase();
+
+    return withRetry(() =>
+      this.db.transaction(() => {
+        const team = this.db.prepare('SELECT * FROM teams WHERE name_lower = ? AND is_reset = 0').get(nameLower) as
+          | TeamRow
+          | undefined;
+        if (!team || !team.password_hash || !verifyPasswordScrypt(password, team.password_hash)) {
+          throw new GameError('Invalid team name or team password.', 401, 'INVALID_CREDENTIALS');
+        }
+        if (team.event_completed) {
+          throw new GameError(
+            'Your team has already completed the event. Contact the organizer to reopen access.',
+            403,
+            'EVENT_COMPLETED'
+          );
+        }
+
+        const ts = this.now();
+        const rawToken = crypto.randomBytes(24).toString('hex');
+        const tokenHash = hashToken(rawToken);
+        this.db.prepare('INSERT INTO team_sessions (token_hash, team_id, created_at) VALUES (?, ?, ?)').run(tokenHash, team.id, ts);
+
+        return { teamId: team.id, teamToken: rawToken };
+      })()
+    );
+  }
+
+  resetTeamPassword(teamId: string, adminId: string, customPassword?: string): { teamName: string; password: string } {
+    return withRetry(() =>
+      this.db.transaction(() => {
+        const team = this.db.prepare('SELECT * FROM teams WHERE id = ?').get(teamId) as TeamRow | undefined;
+        if (!team) throw new GameError('Team not found.', 404, 'TEAM_NOT_FOUND');
+
+        let plainPassword: string;
+        let digest: string;
+        if (customPassword && customPassword.trim()) {
+          plainPassword = customPassword.trim();
+          if (plainPassword.length < 4 || plainPassword.length > 64) {
+            throw new GameError('Team password must be between 4 and 64 characters.', 400, 'INVALID_PASSWORD');
+          }
+          digest = hashToken(plainPassword);
+          const dupPw = this.db.prepare('SELECT id FROM teams WHERE password_digest = ? AND id != ?').get(digest, teamId);
+          if (dupPw) {
+            throw new GameError('That password is already assigned to another team.', 409, 'DUPLICATE_PASSWORD');
+          }
+        } else {
+          const gen = generateUniquePassword(this.db);
+          plainPassword = gen.plain;
+          digest = gen.digest;
+        }
+
+        const passwordHash = hashPasswordScrypt(plainPassword);
+        this.db
+          .prepare('UPDATE teams SET password_hash = ?, password_digest = ? WHERE id = ?')
+          .run(passwordHash, digest, teamId);
+        this.recordScoreChange(team, 0, 'admin_password_reset', 'Admin reset team password', adminId);
+        this.bumpRevision(this.now());
+
+        return { teamName: team.name, password: plainPassword };
+      })()
+    );
+  }
+
+  reopenCompletedTeam(teamId: string, adminId: string): void {
+    withRetry(() =>
+      this.db.transaction(() => {
+        const team = this.db.prepare('SELECT * FROM teams WHERE id = ?').get(teamId) as TeamRow | undefined;
+        if (!team) throw new GameError('Team not found.', 404, 'TEAM_NOT_FOUND');
+        this.db.prepare('UPDATE teams SET event_completed = 0 WHERE id = ?').run(teamId);
+        this.recordScoreChange(team, 0, 'admin_reopen', 'Admin reopened completed team access', adminId);
+        this.bumpRevision(this.now());
+      })()
+    );
+  }
+
+  joinOrReconnectTeam(rawName: string): { teamId: string; teamToken: string; deviceCode: string; created: boolean } {
+    const reg = this.registerTeamWithPassword(rawName);
+    const login = this.loginTeamWithPassword(reg.teamName, reg.password);
+    return { teamId: reg.teamId, teamToken: login.teamToken, deviceCode: '', created: true };
   }
 
   getTeamByToken(rawToken: string): (TeamRow & { device_code: string }) | null {
@@ -318,6 +456,10 @@ export class GameEngine {
         return { changed: expiredTeamIds.length > 0, expiredTeamIds };
       })()
     );
+  }
+
+  assertPlayerCanCompile(teamId: string): void {
+    this.assertCanAct(teamId);
   }
 
   private assertCanAct(teamId: string): { event: EventStateRow; team: TeamRow } {
@@ -866,6 +1008,7 @@ export class GameEngine {
         this.db
           .prepare('INSERT INTO master_code_submissions (team_id, placement, bonus_awarded, submitted_at) VALUES (?, ?, ?, ?)')
           .run(teamId, placement, bonus, ts);
+        this.db.prepare('UPDATE teams SET event_completed = 1 WHERE id = ?').run(teamId);
 
         const newScore = this.recordScoreChange(
           team,
@@ -1004,15 +1147,13 @@ export class GameEngine {
     );
   }
 
-  adjustTeamScore(teamId: string, delta: number, reason: string, adminId: string): number {
-    if (!reason.trim()) {
-      throw new GameError('A reason is required for manual score adjustments.', 400, 'REASON_REQUIRED');
-    }
+  adjustTeamScore(teamId: string, delta: number, reason = '', adminId: string): number {
+    const cleanReason = reason.trim() || 'Admin score adjustment';
     return withRetry(() =>
       this.db.transaction(() => {
         const team = this.db.prepare('SELECT * FROM teams WHERE id = ?').get(teamId) as TeamRow | undefined;
         if (!team) throw new GameError('Team not found.', 404, 'TEAM_NOT_FOUND');
-        const newScore = this.recordScoreChange(team, delta, 'admin_adjustment', reason.trim(), adminId);
+        const newScore = this.recordScoreChange(team, delta, 'admin_adjustment', cleanReason, adminId);
         this.addActivity(team.id, team.name, 'admin', `Admin adjusted ${team.name} score (${delta >= 0 ? '+' : ''}${delta})`);
         this.bumpRevision(this.now());
         return newScore;
@@ -1121,7 +1262,7 @@ export class GameEngine {
         this.recordScoreChange(team, -team.score, 'admin_reset', 'Player progress reset by admin', adminId);
         this.db
           .prepare(
-            'UPDATE teams SET phases_completed = 0, current_phase_id = ?, shields = 0, sabotage_steal_loss = 0, tab_locked = 0, tab_violations = 0, last_violation_at = NULL WHERE id = ?'
+            'UPDATE teams SET phases_completed = 0, current_phase_id = ?, shields = 0, sabotage_steal_loss = 0, tab_locked = 0, tab_violations = 0, last_violation_at = NULL, event_completed = 0 WHERE id = ?'
           )
           .run(autoStart ? firstPhase.id : null, teamId);
 
@@ -1289,15 +1430,13 @@ export class GameEngine {
     teamId: string,
     mode: 'add' | 'reduce' | 'set',
     durationSec: number,
-    reason: string,
+    reason = '',
     adminId: string
   ): { phaseId: number; oldRemainingSec: number; newRemainingSec: number } {
     if (!Number.isInteger(durationSec) || durationSec < 0 || durationSec > 7200) {
       throw new GameError('Duration must be between 0 and 7200 seconds.', 400, 'INVALID_DURATION');
     }
-    if (!reason.trim()) {
-      throw new GameError('A reason is required for time adjustments.', 400, 'REASON_REQUIRED');
-    }
+    const cleanReason = reason.trim() || 'Admin time adjustment';
 
     return withRetry(() =>
       this.db.transaction(() => {
@@ -1351,9 +1490,9 @@ export class GameEngine {
           team,
           0,
           'admin_time_adjust',
-          `Time adjusted on Layer ${tp.phase_id} (${mode} ${durationSec}s: ${oldSec}s -> ${newSec}s): ${reason.trim()}`,
+          `Time adjusted on Layer ${tp.phase_id} (${mode} ${durationSec}s: ${oldSec}s -> ${newSec}s): ${cleanReason}`,
           adminId,
-          { phaseId: tp.phase_id, mode, durationSec, oldSec, newSec, reason: reason.trim() }
+          { phaseId: tp.phase_id, mode, durationSec, oldSec, newSec, reason: cleanReason }
         );
         this.addActivity(team.id, team.name, 'admin', `Admin adjusted ${team.name} timer (${oldSec}s → ${newSec}s)`);
         this.bumpRevision(ts);

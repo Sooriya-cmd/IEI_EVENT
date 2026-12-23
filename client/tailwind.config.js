@@ -10,12 +10,13 @@ export default {
     extend: {
       colors: {
         void: 'var(--bg-void)',
-        base: 'var(--bg-base)',
         surface: 'var(--bg-surface)',
         elevated: 'var(--bg-elevated)',
         signal: {
           primary: 'var(--signal-primary)',
           secondary: 'var(--signal-secondary)',
+          teal: 'var(--signal-teal)',
+          violet: 'var(--signal-violet)',
           warn: 'var(--signal-warn)',
           danger: 'var(--signal-danger)'
         },

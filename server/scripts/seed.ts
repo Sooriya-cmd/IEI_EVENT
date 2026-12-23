@@ -23,9 +23,9 @@ engine.startEvent('seed-script');
 const joined: Array<{ name: string; teamId: string }> = [];
 for (const name of demoTeams) {
   try {
-    const res = engine.joinOrReconnectTeam(name);
+    const res = engine.registerTeamWithPassword(name);
     joined.push({ name, teamId: res.teamId });
-    console.log(`Created ${name} (link code: ${res.deviceCode})`);
+    console.log(`Created ${name} (password: ${res.password}, variant: ${res.variant})`);
   } catch {
     const existing = db.prepare('SELECT id FROM teams WHERE name_lower = ?').get(name.toLowerCase()) as { id: string } | undefined;
     if (existing) {

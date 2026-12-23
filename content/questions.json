@@ -80,47 +80,6 @@
     },
     {
       "id": 3,
-      "title": "Programming",
-      "subtitle": "Code Recovery",
-      "context": "The grid software was tampered with. Repair it to restore the system.",
-      "timeLimitSec": 600,
-      "clue": {
-        "label": "Correct program output",
-        "value": "10",
-        "values": {
-          "A": "10",
-          "B": "15"
-        }
-      },
-      "questions": [
-        {
-          "id": "p3q1",
-          "type": "number",
-          "variants": {
-            "A": {
-              "prompt": "This should print the sum of 1 to 4 but prints 6. After fixing it, what does it print?\n```python\ntotal = 0\nfor i in range(1, 4):\n    total += i\nprint(total)\n```",
-              "answer": "10"
-            },
-            "B": {
-              "prompt": "This should print the sum of 1 to 5 but prints 10. After fixing it, what does it print?\n```python\ntotal = 0\nfor i in range(1, 5):\n    total += i\nprint(total)\n```",
-              "answer": "15"
-            }
-          },
-          "hints": ["`range` stops before its second value."]
-        },
-        {
-          "id": "p3q2",
-          "type": "number",
-          "variants": {
-            "A": { "prompt": "Sum of the numbers from 1 to 10 that are divisible by 3 or 5?", "answer": "33" },
-            "B": { "prompt": "Sum of the numbers from 1 to 12 that are divisible by 2 or 3?", "answer": "42" }
-          },
-          "hints": ["List the matching numbers first, then add them."]
-        }
-      ]
-    },
-    {
-      "id": 4,
       "title": "SQL and Binary",
       "subtitle": "The Final Breach",
       "context": "Inspect the database query and the door keypad before entering the AI forensics room.",
@@ -135,7 +94,7 @@
       },
       "questions": [
         {
-          "id": "p4q1",
+          "id": "p3q1",
           "type": "text",
           "variants": {
             "A": {
@@ -150,13 +109,54 @@
           "hints": ["The query filters rows by the role column."]
         },
         {
-          "id": "p4q2",
+          "id": "p3q2",
           "type": "number",
           "variants": {
             "A": { "prompt": "The keypad shows binary `1101`. What is the decimal code?", "answer": "13" },
             "B": { "prompt": "The keypad shows binary `1011`. What is the decimal code?", "answer": "11" }
           },
           "hints": ["From the right, place values are 1, 2, 4, 8."]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Programming",
+      "subtitle": "Code Recovery",
+      "context": "The grid software was tampered with. Repair it to restore the system.",
+      "timeLimitSec": 600,
+      "clue": {
+        "label": "Correct program output",
+        "value": "10",
+        "values": {
+          "A": "10",
+          "B": "15"
+        }
+      },
+      "questions": [
+        {
+          "id": "p4q1",
+          "type": "number",
+          "variants": {
+            "A": {
+              "prompt": "This should print the sum of 1 to 4 but prints 6. After fixing it, what does it print?\n```python\ntotal = 0\nfor i in range(1, 4):\n    total += i\nprint(total)\n```",
+              "answer": "10"
+            },
+            "B": {
+              "prompt": "This should print the sum of 1 to 5 but prints 10. After fixing it, what does it print?\n```python\ntotal = 0\nfor i in range(1, 5):\n    total += i\nprint(total)\n```",
+              "answer": "15"
+            }
+          },
+          "hints": ["`range` stops before its second value."]
+        },
+        {
+          "id": "p4q2",
+          "type": "number",
+          "variants": {
+            "A": { "prompt": "Sum of the numbers from 1 to 10 that are divisible by 3 or 5?", "answer": "33" },
+            "B": { "prompt": "Sum of the numbers from 1 to 12 that are divisible by 2 or 3?", "answer": "42" }
+          },
+          "hints": ["List the matching numbers first, then add them."]
         }
       ]
     },

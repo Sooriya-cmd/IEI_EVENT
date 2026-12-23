@@ -261,25 +261,25 @@ describe('GameEngine scoring, timers, tab-protection, investigation, and bonuses
 
   it('builds variant-specific master code and awards atomic 1st/2nd bonuses', () => {
     const { questions } = content.get();
-    expect(buildExpectedMasterCode(questions, 'A')).toBe('443-0000-10-13-20');
-    expect(buildExpectedMasterCode(questions, 'B')).toBe('80-1111-15-11-20');
+    expect(buildExpectedMasterCode(questions, 'A')).toBe('443-0000-13-10-20');
+    expect(buildExpectedMasterCode(questions, 'B')).toBe('80-1111-11-15-20');
 
     const t1 = engine.joinOrReconnectTeam('First');
     const t2 = engine.joinOrReconnectTeam('Second');
 
     db.prepare('UPDATE teams SET phases_completed = 5 WHERE id IN (?, ?)').run(t1.teamId, t2.teamId);
 
-    const r1 = engine.submitMasterCode(t1.teamId, '443-0000-10-13-20');
+    const r1 = engine.submitMasterCode(t1.teamId, '443-0000-13-10-20');
     expect(r1.correct).toBe(true);
     expect(r1.placement).toBe(1);
     expect(r1.bonus).toBe(10);
 
-    const r2 = engine.submitMasterCode(t2.teamId, '443-0000-10-13-20');
+    const r2 = engine.submitMasterCode(t2.teamId, '443-0000-13-10-20');
     expect(r2.correct).toBe(true);
     expect(r2.placement).toBe(2);
     expect(r2.bonus).toBe(7);
 
-    expect(() => engine.submitMasterCode(t1.teamId, '443-0000-10-13-20')).toThrowError(GameError);
+    expect(() => engine.submitMasterCode(t1.teamId, '443-0000-13-10-20')).toThrowError(GameError);
   });
 
   it('pickWeightedCard and escapeCsvCell work deterministically', () => {

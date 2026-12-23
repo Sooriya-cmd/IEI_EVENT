@@ -280,6 +280,20 @@ function runMigrations(db: AppDatabase): void {
     });
     migrate3();
   }
+
+  if (!applied.has(4)) {
+    const migrate4 = db.transaction(() => {
+      db.exec(`
+        ALTER TABLE teams ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';
+        ALTER TABLE teams ADD COLUMN password_digest TEXT;
+        ALTER TABLE teams ADD COLUMN event_completed INTEGER NOT NULL DEFAULT 0;
+
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_password_digest ON teams (password_digest) WHERE password_digest IS NOT NULL;
+      `);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (4, ?)').run(new Date().toISOString());
+    });
+    migrate4();
+  }
 }
 
 export function withRetry<T>(fn: () => T, maxRetries = 3): T {

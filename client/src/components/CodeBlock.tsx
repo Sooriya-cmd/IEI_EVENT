@@ -33,7 +33,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ code, lang }) => {
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="p-3 overflow-x-auto text-xs sm:text-sm leading-relaxed text-ink-primary font-mono">
+      <pre className="p-3.5 overflow-x-auto text-sm sm:text-[15px] leading-relaxed text-[#f1f5f9] font-mono">
         <code>{code}</code>
       </pre>
     </div>
@@ -53,12 +53,12 @@ export const PromptRenderer: React.FC<{ text: string }> = ({ text }) => {
     if (prose) {
       const inlineTokens = prose.split(/(`[^`]+`)/g);
       elements.push(
-        <p key={`p-${i}`} className="text-sm sm:text-base leading-relaxed text-ink-primary whitespace-pre-wrap">
+        <p key={`p-${i}`} className="text-base sm:text-[17px] leading-[1.65] font-sans text-[#f1f5f9] whitespace-pre-wrap">
           {inlineTokens.map((tok, idx) =>
             tok.startsWith('`') && tok.endsWith('`') ? (
               <code
                 key={idx}
-                className="px-1.5 py-0.5 mx-0.5 bg-void border border-signal-secondary/25 text-signal-secondary rounded-sm text-xs sm:text-sm"
+                className="px-1.5 py-0.5 mx-0.5 bg-void border border-signal-secondary/35 text-signal-secondary font-mono text-sm sm:text-[15px]"
               >
                 {tok.slice(1, -1)}
               </code>
